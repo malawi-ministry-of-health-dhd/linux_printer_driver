@@ -31,7 +31,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.0.5+git42.a1b2c3d`.
+package version such as `1.0.6+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -71,21 +71,21 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.0.5_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.0.6_amd64.deb
 ```
 
 Copy it to the Ubuntu computer, connect and power on the printer, then install
 it with `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.5_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.0.6_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.5_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.0.6_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -356,7 +356,8 @@ The translator supports:
 
 - Label boundaries, size, home/shift, field origin, and field typesetting:
   `^XA`, `^XZ`, `^PW`, `^LL`, `^LH`, `^LS`, `^LT`, `^FO`, `^FT`
-- Built-in fonts and text: `^A*`, `^CF`, `^FD`, `^FH`, `^FS`, `^FW`
+- Built-in fonts, text, and field-block wrapping:
+  `^A*`, `^CF`, `^FB`, `^FD`, `^FH`, `^FS`, `^FW`
 - Code 128, Code 39, and QR: `^BY`, `^BC`, `^B3`, `^BQ`
 - Boxes, lines, circles, and uncompressed ASCII graphics:
   `^GB`, `^GC`, `^GFA`
@@ -369,9 +370,17 @@ TSPL `SIZE` command beyond the selected label. This prevents a template with
 ZPL font dimensions are mapped to the closest native TSPL bitmap font and
 multiplier combination to avoid visibly stretched text.
 
+For `^FB` fields, the translator wraps at word boundaries and emits one TSPL
+`TEXT` command per visible line. The field width is capped at the remaining
+physical label width. When the requested font and line spacing would exceed
+the configured label height, the translator selects the closest smaller native
+bitmap font that can contain the complete field. It reports a warning if even
+the smallest font cannot contain all text within the requested `^FB` maximum
+line count and physical page height.
+
 This is a bounded translator rather than a complete ZPL firmware emulator.
 Compressed `^GF` graphics, stored/downloaded objects (`~DG`, `^XG`, `^XF`),
-advanced field blocks, and printer-management commands are not reproduced.
+advanced field-block typography, and printer-management commands are not reproduced.
 Potentially visible omissions generate CUPS warnings instead of being accepted
 silently.
 

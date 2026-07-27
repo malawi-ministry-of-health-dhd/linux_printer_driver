@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import re
 import unittest
 from pathlib import Path
 
@@ -63,7 +64,7 @@ class ZplToTsplTests(unittest.TestCase):
         self.assertIn(b"SIZE 101.6 mm,38.1 mm\r\n", result.data)
         self.assertNotIn(b"SIZE 93.8 mm,56.3 mm\r\n", result.data)
         self.assertIn(
-            b'TEXT 10,15,"4",0,1,1,"John Banda - 1969-03-11 "\r\n',
+            b'TEXT 10,15,"4",0,1,1,"John Banda - 1969-03-11"\r\n',
             result.data,
         )
         self.assertIn(
@@ -72,6 +73,59 @@ class ZplToTsplTests(unittest.TestCase):
         )
         self.assertTrue(any("^PW750" in warning for warning in result.warnings))
         self.assertTrue(any("^LL450" in warning for warning in result.warnings))
+
+    def test_long_field_block_wraps_and_fits_configured_label(self) -> None:
+        source = (
+            b"^XA^PW750^LL450"
+            b"^FO20,20^FB700,10,5,L,0^A0N,30,30"
+            b"^FDVISIT: 26 Jul, 2026 (Getrude Milepa) | "
+            b"VITALS: Ht 120cm, BP 120/70, Temp 37C, P 70, RR 20, "
+            b"SpO2 80% | MAIN DIAGNOSIS: Urinary disease | "
+            b"MEDICATIONS: Ciprofloxacin (500mg tablet) 1tab(s) BD "
+            b"(Qty: 20), Ibuprofen (400mg tablet) 1tab(s) TDS "
+            b"(Qty: 18)^FS^FS^XZ"
+        )
+
+        standard = translate_zpl(source, Settings())
+        smaller_settings = Settings.from_cups_options(
+            "PageSize=Custom.80x30mm"
+        )
+        smaller = translate_zpl(source, smaller_settings)
+
+        standard_lines = re.findall(
+            rb'^TEXT \d+,(\d+),"[^"]+",0,\d+,\d+,"([^"]*)"\r?$',
+            standard.data,
+            re.MULTILINE,
+        )
+        smaller_lines = re.findall(
+            rb'^TEXT \d+,(\d+),"[^"]+",0,\d+,\d+,"([^"]*)"\r?$',
+            smaller.data,
+            re.MULTILINE,
+        )
+
+        self.assertGreater(len(standard_lines), 1)
+        self.assertGreater(len(smaller_lines), 1)
+        self.assertNotEqual(len(standard_lines), len(smaller_lines))
+        self.assertIn(b"SIZE 101.6 mm,38.1 mm\r\n", standard.data)
+        self.assertIn(b"SIZE 80.0 mm,30.0 mm\r\n", smaller.data)
+        self.assertLess(max(int(y) for y, _line in standard_lines), 305)
+        self.assertLess(max(int(y) for y, _line in smaller_lines), 240)
+
+        for result, lines in (
+            (standard, standard_lines),
+            (smaller, smaller_lines),
+        ):
+            rendered_text = b" ".join(line for _y, line in lines)
+            self.assertIn(b"VISIT: 26 Jul, 2026", rendered_text)
+            self.assertIn(b"MEDICATIONS: Ciprofloxacin", rendered_text)
+            self.assertIn(b"Ibuprofen (400mg tablet)", rendered_text)
+            self.assertIn(b"TDS (Qty: 18)", rendered_text)
+            self.assertFalse(
+                any("truncated" in warning for warning in result.warnings)
+            )
+            self.assertTrue(
+                any("font was reduced" in warning for warning in result.warnings)
+            )
 
     def test_cups_options_control_setup(self) -> None:
         settings = Settings.from_cups_options(

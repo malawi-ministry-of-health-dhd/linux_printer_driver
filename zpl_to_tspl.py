@@ -6,7 +6,7 @@ The OCOM OCBP-T4201 is a TSPL printer. This filter accepts common ZPL label
 templates on the Linux host and emits native TSPL2 for the printer.
 
 Supported ZPL commands:
-  ^XA ^XZ ^PW ^LL ^LH ^LS ^LT ^FO ^FT ^FW ^A* ^CF ^FD ^FH ^FS
+  ^XA ^XZ ^PW ^LL ^LH ^LS ^LT ^FO ^FT ^FW ^A* ^CF ^FB ^FD ^FH ^FS
   ^BY ^BC ^B3 ^BQ ^GB ^GC ^GF(A, uncompressed) ^PQ ^PR ^MD ^SD
   ^PO ^FX
 
@@ -77,12 +77,12 @@ def _bounded_int(
     return max(minimum, min(maximum, parsed))
 
 
-def _select_tspl_bitmap_font(
+def _tspl_bitmap_font_candidates(
     target_width: int,
     target_height: int,
-) -> tuple[str, int, int, int, int]:
-    """Choose the closest TSPL bitmap font without visibly stretching text."""
-    best: Optional[tuple[float, int, str, int, int, int, int]] = None
+) -> list[tuple[str, int, int, int, int]]:
+    """Return TSPL bitmap fonts ordered by similarity to the requested size."""
+    scored: list[tuple[float, int, str, int, int, int, int]] = []
 
     for font_name, (base_width, base_height) in TSPL_BITMAP_FONTS.items():
         for x_multiplier in range(1, 11):
@@ -121,11 +121,63 @@ def _select_tspl_bitmap_font(
                     actual_width,
                     actual_height,
                 )
-                if best is None or candidate < best:
-                    best = candidate
+                scored.append(candidate)
 
-    assert best is not None
-    return best[2], best[3], best[4], best[5], best[6]
+    scored.sort()
+    return [
+        (
+            candidate[2],
+            candidate[3],
+            candidate[4],
+            candidate[5],
+            candidate[6],
+        )
+        for candidate in scored
+    ]
+
+
+def _select_tspl_bitmap_font(
+    target_width: int,
+    target_height: int,
+) -> tuple[str, int, int, int, int]:
+    """Choose the closest TSPL bitmap font without visibly stretching text."""
+    return _tspl_bitmap_font_candidates(target_width, target_height)[0]
+
+
+def _wrap_field_block_text(
+    value: str,
+    first_line_dots: int,
+    subsequent_line_dots: int,
+    character_width: int,
+) -> list[str]:
+    """Word-wrap ZPL field data for a fixed-width TSPL bitmap font."""
+    first_capacity = max(1, first_line_dots // character_width)
+    subsequent_capacity = max(1, subsequent_line_dots // character_width)
+    lines: list[str] = []
+
+    # ZPL field blocks use \& to force a line break.
+    paragraphs = value.replace("\\&", "\n").split("\n")
+    for paragraph in paragraphs:
+        remaining = re.sub(r"[ \t\r\f\v]+", " ", paragraph).strip()
+        if not remaining:
+            lines.append("")
+            continue
+
+        while remaining:
+            capacity = first_capacity if not lines else subsequent_capacity
+            if len(remaining) <= capacity:
+                lines.append(remaining)
+                break
+
+            break_at = remaining.rfind(" ", 0, capacity + 1)
+            if break_at <= 0:
+                lines.append(remaining[:capacity])
+                remaining = remaining[capacity:].lstrip()
+            else:
+                lines.append(remaining[:break_at].rstrip())
+                remaining = remaining[break_at + 1 :].lstrip()
+
+    return lines or [""]
 
 
 def _option_map(option_string: str) -> dict[str, str]:
@@ -275,6 +327,15 @@ class Barcode:
     qr_cell: int = 5
 
 
+@dataclasses.dataclass
+class FieldBlock:
+    width: int
+    max_lines: int = 1
+    line_spacing: int = 0
+    justification: str = "L"
+    hanging_indent: int = 0
+
+
 class Label:
     def __init__(self, settings: Settings, warnings: list[str]) -> None:
         self.settings = dataclasses.replace(settings)
@@ -294,6 +355,7 @@ class Label:
         self.module_width = 2
         self.barcode_height = 100
         self.pending_barcode: Optional[Barcode] = None
+        self.field_block: Optional[FieldBlock] = None
         self.field_data: Optional[str] = None
         self.hex_indicator: Optional[str] = None
         self.copies = settings.copies
@@ -363,6 +425,41 @@ class Label:
             1000,
         )
 
+    def set_field_block(self, value: str) -> None:
+        parts = value.strip().split(",")
+        justification = (
+            parts[3].strip().upper() if len(parts) > 3 else "L"
+        )
+        if justification not in {"L", "C", "R", "J"}:
+            justification = "L"
+        self.field_block = FieldBlock(
+            width=_bounded_int(
+                parts[0] if parts else None,
+                self.settings.width_dots,
+                1,
+                100000,
+            ),
+            max_lines=_bounded_int(
+                parts[1] if len(parts) > 1 else None,
+                1,
+                1,
+                10000,
+            ),
+            line_spacing=_bounded_int(
+                parts[2] if len(parts) > 2 else None,
+                0,
+                -1000,
+                1000,
+            ),
+            justification=justification,
+            hanging_indent=_bounded_int(
+                parts[4] if len(parts) > 4 else None,
+                0,
+                0,
+                100000,
+            ),
+        )
+
     def decode_field_data(self, value: str) -> str:
         data = value.rstrip("\r\n")
         if self.hex_indicator:
@@ -387,13 +484,142 @@ class Label:
             .replace('"', "'")
         )
 
+    def add_field_block_text(
+        self,
+        value: str,
+        x: int,
+        y: int,
+        rotation: int,
+    ) -> None:
+        block = self.field_block
+        assert block is not None
+
+        if rotation not in (0, 180):
+            self.warn(
+                "^FB wrapping for rotated text is approximated top-to-bottom"
+            )
+
+        available_width = max(1, self.settings.width_dots - x)
+        block_width = max(1, min(block.width, available_width))
+        hanging_indent = min(
+            block.hanging_indent,
+            max(0, block_width - 1),
+        )
+        subsequent_width = max(1, block_width - hanging_indent)
+        available_height = max(0, self.settings.height_dots - y)
+
+        nominal = _select_tspl_bitmap_font(
+            self.font_width,
+            self.font_height,
+        )
+        candidates = [
+            candidate
+            for candidate in _tspl_bitmap_font_candidates(
+                self.font_width,
+                self.font_height,
+            )
+            if candidate[3] <= nominal[3] and candidate[4] <= nominal[4]
+        ]
+        if nominal not in candidates:
+            candidates.insert(0, nominal)
+
+        selected: Optional[
+            tuple[tuple[str, int, int, int, int], list[str]]
+        ] = None
+        for candidate in candidates:
+            lines = _wrap_field_block_text(
+                value,
+                block_width,
+                subsequent_width,
+                candidate[3],
+            )
+            line_step = max(1, candidate[4] + block.line_spacing)
+            total_height = candidate[4] + (len(lines) - 1) * line_step
+            if (
+                len(lines) <= block.max_lines
+                and total_height <= available_height
+            ):
+                selected = candidate, lines
+                break
+
+        if selected is None:
+            fallback = min(
+                candidates,
+                key=lambda candidate: (
+                    candidate[3] * candidate[4],
+                    candidate[4],
+                    candidate[3],
+                ),
+            )
+            lines = _wrap_field_block_text(
+                value,
+                block_width,
+                subsequent_width,
+                fallback[3],
+            )
+            line_step = max(1, fallback[4] + block.line_spacing)
+            if available_height < fallback[4]:
+                physical_lines = 0
+            else:
+                physical_lines = (
+                    1
+                    + (available_height - fallback[4]) // line_step
+                )
+            visible_lines = min(block.max_lines, physical_lines)
+            if len(lines) > visible_lines:
+                self.warn(
+                    "^FB content was truncated because it cannot fit the "
+                    "configured physical label"
+                )
+            selected = fallback, lines[:visible_lines]
+
+        (
+            font_name,
+            x_multiplier,
+            y_multiplier,
+            actual_width,
+            actual_height,
+        ), lines = selected
+
+        if (
+            actual_width < nominal[3]
+            or actual_height < nominal[4]
+        ):
+            self.warn(
+                "^FB text font was reduced to fit the configured "
+                f"{_format_mm(self.settings.width_mm)} x "
+                f"{_format_mm(self.settings.height_mm)} mm label"
+            )
+
+        if block.justification == "J":
+            self.warn("^FB justified text was mapped to left alignment")
+
+        line_step = max(1, actual_height + block.line_spacing)
+        for line_number, line in enumerate(lines):
+            indent = hanging_indent if line_number > 0 else 0
+            line_width = block_width - indent
+            line_x = x + indent
+            rendered_width = len(line) * actual_width
+            if block.justification == "C":
+                line_x += max(0, (line_width - rendered_width) // 2)
+            elif block.justification == "R":
+                line_x += max(0, line_width - rendered_width)
+            line_y = y + line_number * line_step
+            self.add_text_command(
+                f'TEXT {line_x},{line_y},"{font_name}",{rotation},'
+                f'{x_multiplier},{y_multiplier},'
+                f'"{self.safe_string(line)}"'
+            )
+
     def flush_field(self) -> None:
         if self.field_data is None:
             self.pending_barcode = None
+            self.field_block = None
             self.hex_indicator = None
             return
 
-        value = self.safe_string(self.decode_field_data(self.field_data))
+        decoded_value = self.decode_field_data(self.field_data)
+        value = self.safe_string(decoded_value)
         x = self.field_x
         y = self.field_y
 
@@ -408,10 +634,13 @@ class Label:
             ) = _select_tspl_bitmap_font(self.font_width, self.font_height)
             if self.field_is_typeset and rotation in (0, 180):
                 y = max(0, y - actual_height)
-            self.add_text_command(
-                f'TEXT {x},{y},"{font_name}",{rotation},{x_multiplier},'
-                f'{y_multiplier},"{value}"'
-            )
+            if self.field_block is not None:
+                self.add_field_block_text(decoded_value, x, y, rotation)
+            else:
+                self.add_text_command(
+                    f'TEXT {x},{y},"{font_name}",{rotation},{x_multiplier},'
+                    f'{y_multiplier},"{value}"'
+                )
         elif self.pending_barcode.kind == "QRCODE":
             qr_data = value
             if len(qr_data) >= 3 and qr_data[1:3] == "A,":
@@ -439,6 +668,7 @@ class Label:
 
         self.field_data = None
         self.pending_barcode = None
+        self.field_block = None
         self.hex_indicator = None
         self.field_is_typeset = False
 
@@ -574,6 +804,8 @@ class Label:
         elif upper == "^FH":
             indicator = value.strip()
             self.hex_indicator = indicator[0] if indicator else "_"
+        elif upper == "^FB":
+            self.set_field_block(value)
         elif upper == "^FD":
             self.field_data = raw_value.rstrip("\r\n")
         elif upper == "^FS":
@@ -689,7 +921,7 @@ class Label:
             "^JZ",
         }:
             return
-        elif upper in {"^FB", "^FP", "^FR", "^LR", "^PM", "^SN"}:
+        elif upper in {"^FP", "^FR", "^LR", "^PM", "^SN"}:
             self.warn(f"{upper} formatting is not supported and was ignored")
         elif upper in {"^XG", "~DG", "^DF", "^XF"}:
             self.warn(f"{upper} stored/recalled objects are not supported")
