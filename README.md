@@ -31,7 +31,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.0.6+git42.a1b2c3d`.
+package version such as `1.0.7+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -71,21 +71,21 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.0.6_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.0.7_amd64.deb
 ```
 
 Copy it to the Ubuntu computer, connect and power on the printer, then install
 it with `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.6_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.0.7_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.6_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.0.7_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -181,7 +181,8 @@ sudo make setup URI='usb://THE_EXACT_URI_FROM_LPINFO'
 ```
 
 The setup defaults are a queue named `OCOM_Ubuntu_Driver`, direct thermal
-printing, 101.6 × 38.1 mm gap labels, a 3 mm gap, speed 5, and darkness 8.
+printing, 101.6 × 38.1 mm gap labels, a 3 mm gap, speed 5, darkness 8, and
+`NoOversize` ZPL font sizing.
 Settings can be overridden, for example:
 
 ```sh
@@ -238,6 +239,43 @@ The configured CUPS media size is authoritative for both PDF/raster and ZPL
 printing. A ZPL `^PW` or `^LL` value that differs from the selected physical
 label produces a warning but cannot make the printer feed a second label.
 
+## Configure ZPL font sizing
+
+`NoOversize` is the default. It treats the width and height in `^A` or `^CF`
+as upper bounds, so the selected native TSPL font cannot be larger than the ZPL
+request. For example, `^A0N,30,30` maps to a square 24 × 24-dot font instead
+of a 24 × 32-dot font.
+
+Set the queue default after installing the package:
+
+```sh
+sudo ocom-t4201-setup --zpl-font-mode NoOversize --no-test
+```
+
+Set it directly through CUPS:
+
+```sh
+sudo lpadmin -p OCOM_Ubuntu_Driver -o ZPLFontMode=NoOversize
+```
+
+Override it for one print job:
+
+```sh
+lp -d OCOM_Ubuntu_Driver \
+  -o ZPLFontMode=NoOversize \
+  -o document-format=application/vnd.ocom-zpl \
+  /path/to/label.zpl
+```
+
+Use `Closest` only when compatibility with the older font mapping is required:
+
+```sh
+sudo ocom-t4201-setup --zpl-font-mode Closest --no-test
+```
+
+The smallest native printer font is 8 × 12 dots. If ZPL requests a smaller
+font, the translator uses that minimum and reports a warning.
+
 Find the printer URI:
 
 ```sh
@@ -251,6 +289,7 @@ sudo lpadmin -p OCOM_Ubuntu_Driver -E \
   -v 'usb://YOUR_LINUX_USB_URI' \
   -P /usr/share/ppd/OCOM_T4201_Linux.ppd
 sudo lpoptions -p OCOM_Ubuntu_Driver -o PageSize=w288h108
+sudo lpoptions -p OCOM_Ubuntu_Driver -o ZPLFontMode=NoOversize
 sudo cupsenable OCOM_Ubuntu_Driver
 sudo cupsaccept OCOM_Ubuntu_Driver
 ```
@@ -367,8 +406,9 @@ The CUPS `PageSize` remains authoritative for physical media. `^PW` and `^LL`
 are accepted as ZPL layout declarations, but they cannot enlarge or shrink the
 TSPL `SIZE` command beyond the selected label. This prevents a template with
 `^LL450` from feeding 56.3 mm when the configured label is only 38.1 mm high.
-ZPL font dimensions are mapped to the closest native TSPL bitmap font and
-multiplier combination to avoid visibly stretched text.
+By default, ZPL font dimensions are upper bounds: the driver chooses the
+closest native TSPL bitmap font and multiplier combination that does not exceed
+the requested width or height.
 
 For `^FB` fields, the translator wraps at word boundaries and emits one TSPL
 `TEXT` command per visible line. The field width is capped at the remaining
@@ -380,9 +420,9 @@ line count and physical page height.
 
 This is a bounded translator rather than a complete ZPL firmware emulator.
 Compressed `^GF` graphics, stored/downloaded objects (`~DG`, `^XG`, `^XF`),
-advanced field-block typography, and printer-management commands are not reproduced.
-Potentially visible omissions generate CUPS warnings instead of being accepted
-silently.
+advanced field-block typography, and printer-management commands are not
+reproduced. Potentially visible omissions generate CUPS warnings instead of
+being accepted silently.
 
 Print a PDF at its original size (do not select "fit to page"):
 

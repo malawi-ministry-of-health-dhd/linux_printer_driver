@@ -11,6 +11,7 @@ paper_type=${PAPER_TYPE:-LabelGaps}
 gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
+zpl_font_mode=${ZPL_FONT_MODE:-NoOversize}
 translator_path=${TRANSLATOR_PATH:-/usr/lib/cups/filter/zpl_to_tspl}
 
 fail()
@@ -98,6 +99,7 @@ else
     -o "GapsHeight=$gap_mm" \
     -o "PrintSpeed=$speed" \
     -o "Darkness=$darkness" \
+    -o "ZPLFontMode=$zpl_font_mode" \
     "$sample_file")
 fi
 

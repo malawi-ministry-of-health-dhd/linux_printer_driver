@@ -17,10 +17,11 @@ PAPER_TYPE ?= LabelGaps
 GAP_MM ?= 3
 SPEED ?= 5
 DARKNESS ?= 8
+ZPL_FONT_MODE ?= NoOversize
 SETUP_TEST ?= zpl
 INPUT ?= tests/OCOM_T4201_test_label.zpl
 OUTPUT ?= /tmp/OCOM_T4201_translated.tspl
-VERSION ?= 1.0.6
+VERSION ?= 1.0.7
 DEB_PLATFORM ?= linux/amd64
 DEB_IMAGE ?= ubuntu:22.04
 
@@ -86,7 +87,8 @@ restart-cups:
 configure:
 	QUEUE="$(QUEUE)" URI="$(URI)" METHOD="$(METHOD)" \
 	PAGE_SIZE="$(PAGE_SIZE)" PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" \
-	SPEED="$(SPEED)" DARKNESS="$(DARKNESS)" PPD_PATH="$(PPD_PATH)" \
+	SPEED="$(SPEED)" DARKNESS="$(DARKNESS)" \
+	ZPL_FONT_MODE="$(ZPL_FONT_MODE)" PPD_PATH="$(PPD_PATH)" \
 	./scripts/configure-printer.sh
 
 setup: all check install restart-cups configure
@@ -125,7 +127,8 @@ test-tspl:
 test-zpl:
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
-	DARKNESS="$(DARKNESS)" SAMPLE_FILE="$(SAMPLE_ZPL)" \
+	DARKNESS="$(DARKNESS)" ZPL_FONT_MODE="$(ZPL_FONT_MODE)" \
+	SAMPLE_FILE="$(SAMPLE_ZPL)" \
 	TRANSLATOR_PATH="$(FILTER_DIR)/zpl_to_tspl" \
 	./scripts/print-sample.sh zpl
 
@@ -141,6 +144,7 @@ help:
 	@echo "sudo make setup              Install/configure, then print the sample ZPL label"
 	@echo "sudo make setup SETUP_TEST=none  Install/configure without physical printing"
 	@echo "sudo make setup PAGE_SIZE=Custom.80x30mm  Configure an 80 x 30 mm label"
+	@echo "sudo make setup ZPL_FONT_MODE=Closest  Use legacy closest-font mapping"
 	@echo "make test-printer            Test raster filter and USB connection"
 	@echo "make test-pdf                Print the sample PDF through the driver"
 	@echo "make test-tspl               Send readable TSPL2 commands directly"
@@ -149,7 +153,7 @@ help:
 	@echo "make sample-pdf              Regenerate the sample PDF using Node.js"
 	@echo "sudo make configure URI=...  Configure using an explicit USB URI"
 	@echo
-	@echo "Overrides: QUEUE, URI, METHOD, PAGE_SIZE, PAPER_TYPE, GAP_MM, SPEED, DARKNESS, SETUP_TEST"
+	@echo "Overrides: QUEUE, URI, METHOD, PAGE_SIZE, PAPER_TYPE, GAP_MM, SPEED, DARKNESS, ZPL_FONT_MODE, SETUP_TEST"
 
 clean:
 	rm -f raster_to_tspl tests/generate_test_raster

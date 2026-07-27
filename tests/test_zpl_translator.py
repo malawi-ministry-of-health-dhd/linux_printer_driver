@@ -64,7 +64,7 @@ class ZplToTsplTests(unittest.TestCase):
         self.assertIn(b"SIZE 101.6 mm,38.1 mm\r\n", result.data)
         self.assertNotIn(b"SIZE 93.8 mm,56.3 mm\r\n", result.data)
         self.assertIn(
-            b'TEXT 10,15,"4",0,1,1,"John Banda - 1969-03-11"\r\n',
+            b'TEXT 10,15,"1",0,3,2,"John Banda - 1969-03-11"\r\n',
             result.data,
         )
         self.assertIn(
@@ -111,10 +111,7 @@ class ZplToTsplTests(unittest.TestCase):
         self.assertLess(max(int(y) for y, _line in standard_lines), 305)
         self.assertLess(max(int(y) for y, _line in smaller_lines), 240)
 
-        for result, lines in (
-            (standard, standard_lines),
-            (smaller, smaller_lines),
-        ):
+        for result, lines in ((standard, standard_lines), (smaller, smaller_lines)):
             rendered_text = b" ".join(line for _y, line in lines)
             self.assertIn(b"VISIT: 26 Jul, 2026", rendered_text)
             self.assertIn(b"MEDICATIONS: Ciprofloxacin", rendered_text)
@@ -123,9 +120,43 @@ class ZplToTsplTests(unittest.TestCase):
             self.assertFalse(
                 any("truncated" in warning for warning in result.warnings)
             )
-            self.assertTrue(
-                any("font was reduced" in warning for warning in result.warnings)
-            )
+
+        self.assertFalse(
+            any("font was reduced" in warning for warning in standard.warnings)
+        )
+        self.assertTrue(
+            any("font was reduced" in warning for warning in smaller.warnings)
+        )
+
+    def test_no_oversize_font_mode_and_closest_compatibility(self) -> None:
+        source = b"^XA^FO10,10^A0N,30,30^FDSTRICT SIZE^FS^XZ"
+
+        strict = translate_zpl(source, Settings())
+        closest = translate_zpl(
+            source,
+            Settings(font_mode="Closest"),
+        )
+
+        self.assertIn(
+            b'TEXT 10,10,"1",0,3,2,"STRICT SIZE"\r\n',
+            strict.data,
+        )
+        self.assertIn(
+            b'TEXT 10,10,"4",0,1,1,"STRICT SIZE"\r\n',
+            closest.data,
+        )
+
+        strict_settings = Settings.from_cups_options(
+            "ZPLFontMode=NoOversize"
+        )
+        closest_settings = Settings.from_cups_options(
+            "ZPLFontMode=Closest"
+        )
+        self.assertEqual(strict_settings.font_mode, "NoOversize")
+        self.assertEqual(closest_settings.font_mode, "Closest")
+
+        with self.assertRaisesRegex(ValueError, "font mode"):
+            Settings.from_cups_options("ZPLFontMode=Invalid")
 
     def test_cups_options_control_setup(self) -> None:
         settings = Settings.from_cups_options(

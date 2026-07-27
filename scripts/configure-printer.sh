@@ -10,6 +10,7 @@ paper_type=${PAPER_TYPE:-LabelGaps}
 gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
+zpl_font_mode=${ZPL_FONT_MODE:-NoOversize}
 ppd_path=${PPD_PATH:-}
 
 fail()
@@ -32,6 +33,11 @@ done
 case "$method" in
   Direct|Transfer) ;;
   *) fail "METHOD must be Direct or Transfer" ;;
+esac
+
+case "$zpl_font_mode" in
+  NoOversize|Closest) ;;
+  *) fail "ZPL_FONT_MODE must be NoOversize or Closest" ;;
 esac
 
 is_positive_number()
@@ -132,7 +138,8 @@ lpadmin -p "$queue" \
   -o "PaperType=$paper_type" \
   -o "GapsHeight=$gap_mm" \
   -o "PrintSpeed=$speed" \
-  -o "Darkness=$darkness"
+  -o "Darkness=$darkness" \
+  -o "ZPLFontMode=$zpl_font_mode"
 
 cupsenable "$queue"
 cupsaccept "$queue"

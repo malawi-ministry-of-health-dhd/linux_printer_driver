@@ -34,6 +34,7 @@ if grep -Fq 'OfficeJet' "$mock_log"; then
   exit 1
 fi
 grep -Fq '<document-format=application/vnd.ocom-zpl>' "$mock_log"
+grep -Fq '<-o> <ZPLFontMode=NoOversize>' "$mock_log"
 grep -Fq 'OCOM_T4201_test_label.zpl>' "$mock_log"
 
 : > "$mock_log"
@@ -64,6 +65,19 @@ OCOM_TRANSLATOR_PATH="$project_root/zpl_to_tspl.py" \
 
 grep -Fq '<-o> <PageSize=Custom.80x30mm>' "$mock_log"
 
+: > "$mock_log"
+PATH="$mock_bin:/usr/bin:/bin" \
+MOCK_CUPS_LOG="$mock_log" \
+OCOM_CONFIG_FILE=/dev/null \
+OCOM_SUPPORT_DIR="$project_root/scripts" \
+OCOM_SAMPLE_DIR="$project_root/tests" \
+OCOM_PPD_PATH="$project_root/OCOM_T4201_Linux.ppd" \
+OCOM_TRANSLATOR_PATH="$project_root/zpl_to_tspl.py" \
+"$project_root/scripts/ocom-t4201-setup" \
+  --automatic --no-test --zpl-font-mode Closest
+
+grep -Fq '<-o> <ZPLFontMode=Closest>' "$mock_log"
+
 if PATH="$mock_bin:/usr/bin:/bin" \
   MOCK_CUPS_LOG="$mock_log" \
   OCOM_CONFIG_FILE=/dev/null \
@@ -74,6 +88,19 @@ if PATH="$mock_bin:/usr/bin:/bin" \
   "$project_root/scripts/ocom-t4201-setup" \
     --automatic --no-test --label-size invalid >/dev/null 2>&1; then
   printf 'ERROR: invalid custom label size was accepted\n' >&2
+  exit 1
+fi
+
+if PATH="$mock_bin:/usr/bin:/bin" \
+  MOCK_CUPS_LOG="$mock_log" \
+  OCOM_CONFIG_FILE=/dev/null \
+  OCOM_SUPPORT_DIR="$project_root/scripts" \
+  OCOM_SAMPLE_DIR="$project_root/tests" \
+  OCOM_PPD_PATH="$project_root/OCOM_T4201_Linux.ppd" \
+  OCOM_TRANSLATOR_PATH="$project_root/zpl_to_tspl.py" \
+  "$project_root/scripts/ocom-t4201-setup" \
+    --automatic --no-test --zpl-font-mode Invalid >/dev/null 2>&1; then
+  printf 'ERROR: invalid ZPL font mode was accepted\n' >&2
   exit 1
 fi
 

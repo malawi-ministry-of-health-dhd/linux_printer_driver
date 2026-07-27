@@ -29,7 +29,8 @@ case "$command_name" in
 
     case "$command_name" in
       lpoptions)
-        printf 'PageSize=w288h108 MediaMethod=Direct PaperType=LabelGaps\n'
+        printf '%s\n' \
+          'PageSize=w288h108 MediaMethod=Direct PaperType=LabelGaps ZPLFontMode=NoOversize'
         ;;
       lp)
         printf 'request id is OCOM_Ubuntu_Driver-1 (1 file(s))\n'

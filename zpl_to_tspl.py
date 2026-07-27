@@ -139,9 +139,39 @@ def _tspl_bitmap_font_candidates(
 def _select_tspl_bitmap_font(
     target_width: int,
     target_height: int,
+    font_mode: str = "NoOversize",
 ) -> tuple[str, int, int, int, int]:
-    """Choose the closest TSPL bitmap font without visibly stretching text."""
-    return _tspl_bitmap_font_candidates(target_width, target_height)[0]
+    """Choose a TSPL bitmap font using the configured ZPL sizing policy."""
+    candidates = _tspl_bitmap_font_candidates(target_width, target_height)
+    normalized_mode = font_mode.lower()
+
+    if normalized_mode == "closest":
+        return candidates[0]
+    if normalized_mode != "nooversize":
+        raise ValueError(
+            f"unsupported ZPL font mode {font_mode!r}; "
+            "use NoOversize or Closest"
+        )
+
+    bounded_candidates = [
+        candidate
+        for candidate in candidates
+        if candidate[3] <= target_width and candidate[4] <= target_height
+    ]
+    if bounded_candidates:
+        return bounded_candidates[0]
+
+    # The smallest TSPL ROM font is 8x12 dots. Returning it is the only useful
+    # fallback when a ZPL template requests dimensions below that hardware
+    # limit; the Label object emits a warning for this condition.
+    return min(
+        candidates,
+        key=lambda candidate: (
+            candidate[3] * candidate[4],
+            candidate[4],
+            candidate[3],
+        ),
+    )
 
 
 def _wrap_field_block_text(
@@ -285,6 +315,7 @@ class Settings:
     darkness: int = 8
     ribbon: bool = False
     media_type: str = "LabelGaps"
+    font_mode: str = "NoOversize"
     copies: int = 1
 
     @classmethod
@@ -297,6 +328,12 @@ class Settings:
         width_mm, height_mm, width_dots, height_dots = _parse_page_size(
             _page_size_option(options)
         )
+        font_mode = options.get("zplfontmode", "NoOversize")
+        if font_mode.lower() not in {"nooversize", "closest"}:
+            raise ValueError(
+                f"unsupported ZPL font mode {font_mode!r}; "
+                "use NoOversize or Closest"
+            )
         return cls(
             width_mm=width_mm,
             height_mm=height_mm,
@@ -307,6 +344,11 @@ class Settings:
             darkness=_bounded_int(options.get("darkness"), 8, 0, 15),
             ribbon=options.get("mediamethod", "Direct").lower() != "direct",
             media_type=options.get("papertype", "LabelGaps"),
+            font_mode=(
+                "Closest"
+                if font_mode.lower() == "closest"
+                else "NoOversize"
+            ),
             copies=_bounded_int(requested_copies, 1, 1, 999),
         )
 
@@ -377,6 +419,25 @@ class Label:
     def warn(self, message: str) -> None:
         if message not in self.warnings:
             self.warnings.append(message)
+
+    def select_font(self) -> tuple[str, int, int, int, int]:
+        selected = _select_tspl_bitmap_font(
+            self.font_width,
+            self.font_height,
+            self.settings.font_mode,
+        )
+        if (
+            self.settings.font_mode.lower() == "nooversize"
+            and (
+                selected[3] > self.font_width
+                or selected[4] > self.font_height
+            )
+        ):
+            self.warn(
+                f"requested ZPL font {self.font_width}x{self.font_height} "
+                "dots is smaller than the printer's minimum 8x12-dot font"
+            )
+        return selected
 
     def set_origin(self, value: str, typeset: bool = False) -> None:
         parts = value.strip().split(",")
@@ -508,10 +569,7 @@ class Label:
         subsequent_width = max(1, block_width - hanging_indent)
         available_height = max(0, self.settings.height_dots - y)
 
-        nominal = _select_tspl_bitmap_font(
-            self.font_width,
-            self.font_height,
-        )
+        nominal = self.select_font()
         candidates = [
             candidate
             for candidate in _tspl_bitmap_font_candidates(
@@ -631,7 +689,7 @@ class Label:
                 y_multiplier,
                 _actual_width,
                 actual_height,
-            ) = _select_tspl_bitmap_font(self.font_width, self.font_height)
+            ) = self.select_font()
             if self.field_is_typeset and rotation in (0, 180):
                 y = max(0, y - actual_height)
             if self.field_block is not None:

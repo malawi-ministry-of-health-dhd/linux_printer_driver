@@ -1,6 +1,6 @@
 *PPD-Adobe: "4.3"
 *FormatVersion: "4.3"
-*FileVersion: "1.0.6"
+*FileVersion: "1.0.7"
 *LanguageVersion: English
 *LanguageEncoding: ISOLatin1
 *PCFileName: "OCOMT42.PPD"
@@ -160,6 +160,13 @@
 *Darkness 14/14: ""
 *Darkness 15/15: ""
 *CloseUI: *Darkness
+
+*OpenUI *ZPLFontMode/ZPL Font Sizing: PickOne
+*OrderDependency: 125 AnySetup *ZPLFontMode
+*DefaultZPLFontMode: NoOversize
+*ZPLFontMode NoOversize/Never Larger Than ZPL Request: ""
+*ZPLFontMode Closest/Closest Native Font Size: ""
+*CloseUI: *ZPLFontMode
 
 *OpenUI *PostAction/Post-Print Action: PickOne
 *OrderDependency: 130 AnySetup *PostAction
