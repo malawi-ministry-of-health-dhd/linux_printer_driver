@@ -87,6 +87,35 @@ class ZplToTsplTests(unittest.TestCase):
         self.assertIn(b"SET RIBBON ON\r\n", result.data)
         self.assertTrue(result.data.endswith(b"PRINT 1,2\r\n"))
 
+    def test_custom_cups_media_size_in_millimetres(self) -> None:
+        settings = Settings.from_cups_options(
+            "media=Custom.80x30mm,Manual GapsHeight=2"
+        )
+        result = translate_zpl(
+            b"^XA^PW639^LL240^FO0,0^FDOK^FS^XZ",
+            settings,
+        )
+
+        self.assertEqual(settings.width_dots, 639)
+        self.assertEqual(settings.height_dots, 240)
+        self.assertIn(b"SIZE 80.0 mm,30.0 mm\r\n", result.data)
+        self.assertFalse(any("^PW" in warning for warning in result.warnings))
+        self.assertFalse(any("^LL" in warning for warning in result.warnings))
+
+    def test_custom_cups_media_size_in_points_and_bounds(self) -> None:
+        settings = Settings.from_cups_options(
+            "PageSize=Custom.226.77x85.04"
+        )
+
+        self.assertAlmostEqual(settings.width_mm, 80.0, places=2)
+        self.assertAlmostEqual(settings.height_mm, 30.0, places=2)
+
+        with self.assertRaisesRegex(ValueError, "outside"):
+            Settings.from_cups_options("PageSize=Custom.120x30mm")
+
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            Settings.from_cups_options("PageSize=not-a-label-size")
+
     def test_unsupported_objects_warn_and_invalid_input_fails(self) -> None:
         result = translate_zpl(b'^XA^XGLOGO.GRF,1,1^XZ')
         self.assertTrue(any("^XG" in warning for warning in result.warnings))

@@ -14,7 +14,7 @@ media is configured for:
 
 The 25 mm roll core is a physical media property and needs no CUPS or TSPL
 setting. The PPD also includes the manufacturer's 2 × 4, 2 × 5, 3 × 4, 3 × 6,
-4 × 4, and 4 × 6 inch media sizes.
+4 × 4, and 4 × 6 inch media sizes, plus configurable custom label dimensions.
 
 ## Automatic GitHub builds and releases
 
@@ -31,7 +31,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.0.4+git42.a1b2c3d`.
+package version such as `1.0.5+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -71,21 +71,21 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.0.4_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.0.5_amd64.deb
 ```
 
 Copy it to the Ubuntu computer, connect and power on the printer, then install
 it with `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.4_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.0.5_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.4_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.0.5_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -103,6 +103,9 @@ sudo ocom-t4201-setup
 
 # Configure without printing
 sudo ocom-t4201-setup --no-test
+
+# Configure 80 x 30 mm labels without printing the fixed-size sample
+sudo ocom-t4201-setup --label-size 80x30mm --no-test
 
 # Select a printer when multiple USB printers are connected
 lpinfo -v | grep -i usb
@@ -184,6 +187,56 @@ Settings can be overridden, for example:
 ```sh
 sudo make setup METHOD=Transfer DARKNESS=10 SPEED=4
 ```
+
+## Configure the label size
+
+Use `--label-size` after installing the Debian package. A missing unit means
+millimetres:
+
+```sh
+# These two commands are equivalent.
+sudo ocom-t4201-setup --label-size 101.6x38.1 --no-test
+sudo ocom-t4201-setup --label-size 101.6x38.1mm --no-test
+```
+
+Other examples:
+
+```sh
+sudo ocom-t4201-setup --label-size 80x30mm --no-test
+sudo ocom-t4201-setup --label-size 4x6in --no-test
+```
+
+When installing from source, pass the CUPS custom media name:
+
+```sh
+sudo make setup PAGE_SIZE=Custom.80x30mm SETUP_TEST=none
+```
+
+To change an existing queue directly:
+
+```sh
+sudo lpadmin -p OCOM_Ubuntu_Driver -o PageSize=Custom.80x30mm
+lpoptions -p OCOM_Ubuntu_Driver | tr ' ' '\n' | grep PageSize
+```
+
+To override the queue default for only one ZPL job:
+
+```sh
+lp -d OCOM_Ubuntu_Driver \
+  -o media=Custom.80x30mm \
+  -o document-format=application/vnd.ocom-zpl \
+  /path/to/label.zpl
+```
+
+CUPS also accepts custom dimensions in inches (`in`), centimetres (`cm`), or
+PostScript points when no unit is supplied after `Custom.`. The label height is
+the printable label itself; configure the space between labels separately with
+`OCOM_GAP_MM` in `/etc/default/ocom-t4201-driver`, or `GAP_MM` when using
+`make`. The 25 mm roll core does not change the print geometry.
+
+The configured CUPS media size is authoritative for both PDF/raster and ZPL
+printing. A ZPL `^PW` or `^LL` value that differs from the selected physical
+label produces a warning but cannot make the printer feed a second label.
 
 Find the printer URI:
 

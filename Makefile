@@ -20,7 +20,7 @@ DARKNESS ?= 8
 SETUP_TEST ?= zpl
 INPUT ?= tests/OCOM_T4201_test_label.zpl
 OUTPUT ?= /tmp/OCOM_T4201_translated.tspl
-VERSION ?= 1.0.4
+VERSION ?= 1.0.5
 DEB_PLATFORM ?= linux/amd64
 DEB_IMAGE ?= ubuntu:22.04
 
@@ -140,6 +140,7 @@ help:
 	@echo "make deb-docker              Build an amd64 .deb using Docker"
 	@echo "sudo make setup              Install/configure, then print the sample ZPL label"
 	@echo "sudo make setup SETUP_TEST=none  Install/configure without physical printing"
+	@echo "sudo make setup PAGE_SIZE=Custom.80x30mm  Configure an 80 x 30 mm label"
 	@echo "make test-printer            Test raster filter and USB connection"
 	@echo "make test-pdf                Print the sample PDF through the driver"
 	@echo "make test-tspl               Send readable TSPL2 commands directly"

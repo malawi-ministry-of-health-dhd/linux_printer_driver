@@ -34,6 +34,49 @@ case "$method" in
   *) fail "METHOD must be Direct or Transfer" ;;
 esac
 
+is_positive_number()
+{
+  awk -v value="$1" 'BEGIN {
+    if (value ~ /^[0-9]+([.][0-9]+)?$/ && value + 0 > 0) {
+      exit 0
+    }
+    exit 1
+  }'
+}
+
+lowercase_page_size=$(printf '%s' "$page_size" | tr '[:upper:]' '[:lower:]')
+case "$lowercase_page_size" in
+  w288h108|w144h288|w144h360|w216h288|w216h432|w288h288|w288h432)
+    ;;
+  custom.*)
+    dimensions=${lowercase_page_size#custom.}
+    case "$dimensions" in
+      *mm) dimensions=${dimensions%mm} ;;
+      *cm) dimensions=${dimensions%cm} ;;
+      *in) dimensions=${dimensions%in} ;;
+      *pt) dimensions=${dimensions%pt} ;;
+    esac
+    case "$dimensions" in
+      *x*)
+        media_width=${dimensions%%x*}
+        media_height=${dimensions#*x}
+        ;;
+      *)
+        fail "custom PageSize must be Custom.WIDTHxHEIGHTmm"
+        ;;
+    esac
+    case "$media_height" in
+      *x*) fail "custom PageSize must contain exactly one x separator" ;;
+    esac
+    is_positive_number "$media_width" &&
+      is_positive_number "$media_height" ||
+      fail "custom PageSize width and height must be positive numbers"
+    ;;
+  *)
+    fail "unsupported PAGE_SIZE '$page_size'; use a listed size or Custom.WIDTHxHEIGHTmm"
+    ;;
+esac
+
 if [ -z "$uri" ]; then
   detected_uris=$(lpinfo -v | awk '$1 == "direct" && $2 ~ /^usb:\/\// { print $2 }')
 

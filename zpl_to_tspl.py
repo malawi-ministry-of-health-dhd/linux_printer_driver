@@ -28,8 +28,17 @@ from typing import Optional
 MAX_INPUT_BYTES = 16 * 1024 * 1024
 MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 DEFAULT_DPI = 203
+MIN_MEDIA_WIDTH_MM = 5.0
+MAX_MEDIA_WIDTH_MM = 108.0
+MIN_MEDIA_HEIGHT_MM = 5.0
+MAX_MEDIA_HEIGHT_MM = 2286.0
 
 COMMAND_PATTERN = re.compile(r"([\^~][A-Za-z0-9@]{2})([^\^~]*)", re.DOTALL)
+CUSTOM_PAGE_SIZE_PATTERN = re.compile(
+    r"^custom\.([0-9]+(?:\.[0-9]+)?)x"
+    r"([0-9]+(?:\.[0-9]+)?)(mm|cm|in|pt)?$",
+    re.IGNORECASE,
+)
 
 PAGE_SIZES = {
     "w288h108": (101.6, 38.1, 812, 305),
@@ -132,6 +141,86 @@ def _option_map(option_string: str) -> dict[str, str]:
     return options
 
 
+def _millimetres_to_dots(value: float, dpi: int = DEFAULT_DPI) -> int:
+    return max(1, int(round(value * dpi / 25.4)))
+
+
+def _parse_page_size(value: str) -> tuple[float, float, int, int]:
+    """Parse a PPD page choice or a CUPS Custom.WIDTHxHEIGHT media name."""
+    page_size = value.strip()
+    named_size = PAGE_SIZES.get(page_size.lower())
+    if named_size is not None:
+        return named_size
+
+    match = CUSTOM_PAGE_SIZE_PATTERN.fullmatch(page_size)
+    if match is None:
+        raise ValueError(
+            f"unsupported CUPS page size {value!r}; use a listed PageSize or "
+            "Custom.WIDTHxHEIGHTmm"
+        )
+
+    width = float(match.group(1))
+    height = float(match.group(2))
+    unit = (match.group(3) or "pt").lower()
+    unit_to_mm = {
+        "mm": 1.0,
+        "cm": 10.0,
+        "in": 25.4,
+        "pt": 25.4 / 72.0,
+    }
+    width_mm = width * unit_to_mm[unit]
+    height_mm = height * unit_to_mm[unit]
+
+    tolerance_mm = 0.01
+    if not (
+        MIN_MEDIA_WIDTH_MM - tolerance_mm
+        <= width_mm
+        <= MAX_MEDIA_WIDTH_MM + tolerance_mm
+    ):
+        raise ValueError(
+            f"custom media width {width_mm:.3f} mm is outside "
+            f"{MIN_MEDIA_WIDTH_MM:.1f} to {MAX_MEDIA_WIDTH_MM:.1f} mm"
+        )
+    if not (
+        MIN_MEDIA_HEIGHT_MM - tolerance_mm
+        <= height_mm
+        <= MAX_MEDIA_HEIGHT_MM + tolerance_mm
+    ):
+        raise ValueError(
+            f"custom media height {height_mm:.3f} mm is outside "
+            f"{MIN_MEDIA_HEIGHT_MM:.1f} to {MAX_MEDIA_HEIGHT_MM:.1f} mm"
+        )
+
+    return (
+        width_mm,
+        height_mm,
+        _millimetres_to_dots(width_mm),
+        _millimetres_to_dots(height_mm),
+    )
+
+
+def _page_size_option(options: dict[str, str]) -> str:
+    page_size = options.get("pagesize")
+    if page_size:
+        return page_size
+
+    # CUPS permits media=SIZE,SOURCE,TYPE. Select the size component and leave
+    # the other media qualifiers to their corresponding PPD options.
+    for media_value in options.get("media", "").split(","):
+        candidate = media_value.strip()
+        if candidate.lower() in PAGE_SIZES or candidate.lower().startswith(
+            "custom."
+        ):
+            return candidate
+    return "w288h108"
+
+
+def _format_mm(value: float) -> str:
+    # TSPL media geometry is traditionally expressed to one decimal place;
+    # 0.1 mm is already finer than one 203 dpi printer dot.
+    return f"{value:.1f}"
+
+
 @dataclasses.dataclass
 class Settings:
     width_mm: float = 101.6
@@ -153,10 +242,8 @@ class Settings:
         requested_copies: int = 1,
     ) -> "Settings":
         options = _option_map(option_string)
-        page_size = options.get("pagesize", options.get("media", "w288h108"))
-        width_mm, height_mm, width_dots, height_dots = PAGE_SIZES.get(
-            page_size,
-            PAGE_SIZES["w288h108"],
+        width_mm, height_mm, width_dots, height_dots = _parse_page_size(
+            _page_size_option(options)
         )
         return cls(
             width_mm=width_mm,
@@ -613,7 +700,10 @@ class Label:
         self.flush_field()
         settings = self.settings
         output: list[bytes] = [
-            f"SIZE {settings.width_mm:.1f} mm,{settings.height_mm:.1f} mm\r\n".encode(),
+            (
+                f"SIZE {_format_mm(settings.width_mm)} mm,"
+                f"{_format_mm(settings.height_mm)} mm\r\n"
+            ).encode(),
         ]
         if settings.media_type.lower() == "labelmark":
             output.append(f"BLINE {settings.gap_mm}.0 mm,0.0 mm\r\n".encode())

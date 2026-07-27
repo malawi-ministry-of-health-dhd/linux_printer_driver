@@ -32,14 +32,16 @@ usage()
 Usage: sudo ocom-t4201-setup [options]
 
 Options:
-  --uri URI       Use an explicit usb:// printer URI
-  --queue NAME    Set the CUPS queue name
-  --direct        Configure direct-thermal printing (default)
-  --transfer      Configure thermal-transfer printing
-  --test          Print the included ZPL test label
-  --no-test       Configure without printing
-  --automatic     Non-interactive package post-install mode
-  --help          Show this help
+  --uri URI          Use an explicit usb:// printer URI
+  --queue NAME       Set the CUPS queue name
+  --label-size SIZE  Set custom media, for example 80x30mm
+  --page-size NAME   Set a named or Custom.WIDTHxHEIGHT CUPS size
+  --direct           Configure direct-thermal printing (default)
+  --transfer         Configure thermal-transfer printing
+  --test             Print the included ZPL test label
+  --no-test          Configure without printing
+  --automatic        Non-interactive package post-install mode
+  --help             Show this help
 EOF
 }
 
@@ -47,6 +49,19 @@ fail()
 {
   printf 'ERROR: %s\n' "$*" >&2
   exit 1
+}
+
+custom_page_size()
+{
+  size=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  case "$size" in
+    custom.*) size=${size#custom.} ;;
+  esac
+  case "$size" in
+    *mm|*cm|*in|*pt) ;;
+    *) size="${size}mm" ;;
+  esac
+  printf 'Custom.%s\n' "$size"
 }
 
 while [ "$#" -gt 0 ]; do
@@ -59,6 +74,16 @@ while [ "$#" -gt 0 ]; do
     --queue)
       [ "$#" -ge 2 ] || fail "--queue requires a value"
       OCOM_QUEUE=$2
+      shift 2
+      ;;
+    --label-size)
+      [ "$#" -ge 2 ] || fail "--label-size requires a value"
+      OCOM_PAGE_SIZE=$(custom_page_size "$2")
+      shift 2
+      ;;
+    --page-size)
+      [ "$#" -ge 2 ] || fail "--page-size requires a value"
+      OCOM_PAGE_SIZE=$2
       shift 2
       ;;
     --direct)
@@ -138,7 +163,7 @@ if [ "$OCOM_PRINT_TEST" = yes ]; then
   [ -r "$sample_dir/OCOM_T4201_test_label.zpl" ] ||
     fail "ZPL test label is missing"
 
-  printf 'Printing the 101.6 x 38.1 mm ZPL test label...\n'
+  printf 'Printing the ZPL test label using media %s...\n' "$OCOM_PAGE_SIZE"
   QUEUE="$OCOM_QUEUE" \
   METHOD="$OCOM_METHOD" \
   PAGE_SIZE="$OCOM_PAGE_SIZE" \

@@ -51,4 +51,30 @@ if grep -q '^lp ' "$mock_log"; then
   exit 1
 fi
 
+: > "$mock_log"
+PATH="$mock_bin:/usr/bin:/bin" \
+MOCK_CUPS_LOG="$mock_log" \
+OCOM_CONFIG_FILE=/dev/null \
+OCOM_SUPPORT_DIR="$project_root/scripts" \
+OCOM_SAMPLE_DIR="$project_root/tests" \
+OCOM_PPD_PATH="$project_root/OCOM_T4201_Linux.ppd" \
+OCOM_TRANSLATOR_PATH="$project_root/zpl_to_tspl.py" \
+"$project_root/scripts/ocom-t4201-setup" \
+  --automatic --no-test --label-size 80x30mm
+
+grep -Fq '<-o> <PageSize=Custom.80x30mm>' "$mock_log"
+
+if PATH="$mock_bin:/usr/bin:/bin" \
+  MOCK_CUPS_LOG="$mock_log" \
+  OCOM_CONFIG_FILE=/dev/null \
+  OCOM_SUPPORT_DIR="$project_root/scripts" \
+  OCOM_SAMPLE_DIR="$project_root/tests" \
+  OCOM_PPD_PATH="$project_root/OCOM_T4201_Linux.ppd" \
+  OCOM_TRANSLATOR_PATH="$project_root/zpl_to_tspl.py" \
+  "$project_root/scripts/ocom-t4201-setup" \
+    --automatic --no-test --label-size invalid >/dev/null 2>&1; then
+  printf 'ERROR: invalid custom label size was accepted\n' >&2
+  exit 1
+fi
+
 printf 'Automatic setup tests passed.\n'
