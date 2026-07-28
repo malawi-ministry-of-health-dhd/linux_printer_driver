@@ -10,5 +10,5 @@ Recommends: cups-filters, ghostscript
 Description: CUPS driver and ZPL translator for the OCOM OCBP-T4201
  Provides a 203 dpi CUPS raster-to-TSPL2 filter, PPD, host-side
  ZPL-to-TSPL2 translator with field-block wrapping and strict font sizing,
- named and custom label sizes, 101.6 x 38.1 mm defaults, automatic USB queue
+ named and custom label sizes, 101.6 x 39.9 mm defaults, automatic USB queue
  configuration, and a ZPL barcode test print.

@@ -4,7 +4,7 @@ set -eu
 
 queue=${QUEUE:-OCOM_Ubuntu_Driver}
 method=${METHOD:-Direct}
-page_size=${PAGE_SIZE:-w288h108}
+page_size=${PAGE_SIZE:-w288h113}
 paper_type=${PAPER_TYPE:-LabelGaps}
 gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
@@ -39,7 +39,7 @@ esac
 defaults=$(lpoptions -p "$queue")
 printf 'Testing queue: %s\n' "$queue"
 printf 'Queue defaults: %s\n' "$defaults"
-printf 'Submitting one physical 101.6 x 38.1 mm diagnostic label now.\n'
+printf 'Submitting one physical 101.6 x 39.9 mm diagnostic label now.\n'
 
 temporary_directory=$(mktemp -d "${TMPDIR:-/tmp}/ocom-printer-test.XXXXXX")
 trap 'rm -rf "$temporary_directory"' EXIT HUP INT TERM

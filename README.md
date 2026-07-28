@@ -7,7 +7,7 @@ media is configured for:
 
 - 203 × 203 dpi
 - TSPL2
-- Default media: 4 × 1.5 inches (101.6 × 38.1 mm), full bleed
+- Default media: 4 × 1.57 inches (101.6 × 39.9 mm), full bleed
 - Default label gap: 3 mm
 - Default speed: 5 inches/second
 - Default darkness: 8
@@ -31,7 +31,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.0.7+git42.a1b2c3d`.
+package version such as `1.0.8+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -58,7 +58,7 @@ installation it:
 2. Starts or restarts CUPS.
 3. Detects the connected USB label printer and creates
    `OCOM_Ubuntu_Driver`.
-4. Applies direct-thermal, 101.6 × 38.1 mm, 3 mm gap, speed 5, and darkness 8
+4. Applies direct-thermal, 101.6 × 39.9 mm, 3 mm gap, speed 5, and darkness 8
    defaults.
 5. Submits the included ZPL barcode test label through CUPS.
 
@@ -71,21 +71,21 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.0.7_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.0.8_amd64.deb
 ```
 
 Copy it to the Ubuntu computer, connect and power on the printer, then install
 it with `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.7_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.0.8_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.7_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.0.8_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -165,7 +165,7 @@ and physically print the included ZPL test label:
 sudo make setup METHOD=Direct
 ```
 
-The printed 101.6 × 38.1 mm label contains a Code 128 `JOHNDOE` barcode with
+The printed 101.6 × 39.9 mm label contains a Code 128 `JOHNDOE` barcode with
 `JOHN DOE` underneath. To install and configure without consuming a label:
 
 ```sh
@@ -181,7 +181,7 @@ sudo make setup URI='usb://THE_EXACT_URI_FROM_LPINFO'
 ```
 
 The setup defaults are a queue named `OCOM_Ubuntu_Driver`, direct thermal
-printing, 101.6 × 38.1 mm gap labels, a 3 mm gap, speed 5, darkness 8, and
+printing, 101.6 × 39.9 mm gap labels, a 3 mm gap, speed 5, darkness 8, and
 `NoOversize` ZPL font sizing.
 Settings can be overridden, for example:
 
@@ -196,8 +196,8 @@ millimetres:
 
 ```sh
 # These two commands are equivalent.
-sudo ocom-t4201-setup --label-size 101.6x38.1 --no-test
-sudo ocom-t4201-setup --label-size 101.6x38.1mm --no-test
+sudo ocom-t4201-setup --label-size 101.6x39.9 --no-test
+sudo ocom-t4201-setup --label-size 101.6x39.9mm --no-test
 ```
 
 Other examples:
@@ -288,7 +288,7 @@ Create the queue, replacing the URI with the exact value reported by `lpinfo`:
 sudo lpadmin -p OCOM_Ubuntu_Driver -E \
   -v 'usb://YOUR_LINUX_USB_URI' \
   -P /usr/share/ppd/OCOM_T4201_Linux.ppd
-sudo lpoptions -p OCOM_Ubuntu_Driver -o PageSize=w288h108
+sudo lpoptions -p OCOM_Ubuntu_Driver -o PageSize=w288h113
 sudo lpoptions -p OCOM_Ubuntu_Driver -o ZPLFontMode=NoOversize
 sudo cupsenable OCOM_Ubuntu_Driver
 sudo cupsaccept OCOM_Ubuntu_Driver
@@ -314,7 +314,7 @@ make test-printer
 This physically prints one label. The command verifies that the queue and
 installed filter exist, runs the filter using the configured media, gap, speed,
 and darkness, and waits up to 30 seconds for the raw job to leave the queue. On
-the 101.6 × 38.1 mm label, check that the barcode is complete and `JOHN DOE`
+the 101.6 × 39.9 mm label, check that the barcode is complete and `JOHN DOE`
 appears underneath.
 
 Use the same overrides as setup when testing a non-default configuration:
@@ -327,7 +327,7 @@ make test-printer METHOD=Transfer DARKNESS=10 SPEED=4
 
 Two printable samples are included:
 
-- `tests/OCOM_T4201_test_label.pdf` is a true 4 × 1.5 inch PDF that exercises
+- `tests/OCOM_T4201_test_label.pdf` is a true 4 × 1.57 inch PDF that exercises
   CUPS document rendering, the PPD, and the raster-to-TSPL filter.
 - `tests/OCOM_T4201_test_commands.tspl` is a readable TSPL2 program containing
   the page setup, border, Code 128 barcode for `JOHNDOE`, `JOHN DOE`
@@ -405,7 +405,7 @@ The translator supports:
 The CUPS `PageSize` remains authoritative for physical media. `^PW` and `^LL`
 are accepted as ZPL layout declarations, but they cannot enlarge or shrink the
 TSPL `SIZE` command beyond the selected label. This prevents a template with
-`^LL450` from feeding 56.3 mm when the configured label is only 38.1 mm high.
+`^LL450` from feeding 56.3 mm when the configured label is only 39.9 mm high.
 By default, ZPL font dimensions are upper bounds: the driver chooses the
 closest native TSPL bitmap font and multiplier combination that does not exceed
 the requested width or height.
@@ -427,7 +427,7 @@ being accepted silently.
 Print a PDF at its original size (do not select "fit to page"):
 
 ```sh
-lp -d OCOM_Ubuntu_Driver -o PageSize=w288h108 label.pdf
+lp -d OCOM_Ubuntu_Driver -o PageSize=w288h113 label.pdf
 ```
 
 If this is a direct-thermal printer with no ribbon installed, select **Direct

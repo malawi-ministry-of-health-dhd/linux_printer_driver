@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /*
- * Generate the repository's 4x1.5-inch PDF test label without third-party
+ * Generate the repository's 4x1.57-inch PDF test label without third-party
  * dependencies. Usage:
  *
  *   node scripts/generate-test-pdf.js tests/OCOM_T4201_test_label.pdf
@@ -58,10 +58,10 @@ const content = [
   "q",
   "0 G",
   "1 g",
-  "0 0 288 108 re f",
+  "0 0 288 113 re f",
   "0 g",
   "1 w",
-  "4 4 280 100 re S",
+  "4 4 280 105 re S",
   ...barcodeCommands,
   "BT",
   "/F2 14 Tf",
@@ -77,8 +77,8 @@ const objects = [
   [
     "<< /Type /Page",
     "/Parent 2 0 R",
-    "/MediaBox [0 0 288 108]",
-    "/CropBox [0 0 288 108]",
+    "/MediaBox [0 0 288 113]",
+    "/CropBox [0 0 288 113]",
     "/Resources << /Font << /F1 5 0 R /F2 6 0 R >> >>",
     "/Contents 4 0 R",
     ">>",

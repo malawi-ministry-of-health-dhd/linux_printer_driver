@@ -388,7 +388,7 @@ write_page_setup(const cups_page_header2_t *header,
 
   /*
    * PageSize is expressed in PostScript points and preserves exact requested
-   * media dimensions such as 38.1 mm, which lies between two dots at 203 dpi.
+   * media dimensions such as 39.9 mm, which lies between two dots at 203 dpi.
    * Fall back to raster geometry when a producer leaves PageSize unset.
    */
   if (header->PageSize[0] > 0U && header->PageSize[1] > 0U) {

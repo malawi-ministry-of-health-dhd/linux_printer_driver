@@ -1,6 +1,6 @@
 *PPD-Adobe: "4.3"
 *FormatVersion: "4.3"
-*FileVersion: "1.0.7"
+*FileVersion: "1.0.8"
 *LanguageVersion: English
 *LanguageEncoding: ISOLatin1
 *PCFileName: "OCOMT42.PPD"
@@ -40,7 +40,8 @@
 *OpenGroup: General/General
 *OpenUI *PageSize/Media Size: PickOne
 *OrderDependency: 10 AnySetup *PageSize
-*DefaultPageSize: w288h108
+*DefaultPageSize: w288h113
+*PageSize w288h113/4 x 1.57 in (101.6 x 39.9 mm): "<</PageSize[288 113]/ImagingBBox null>>setpagedevice"
 *PageSize w288h108/4 x 1.5 in (101.6 x 38.1 mm): "<</PageSize[288 108]/ImagingBBox null>>setpagedevice"
 *PageSize w144h288/2 x 4 in (50.8 x 101.6 mm): "<</PageSize[144 288]/ImagingBBox null>>setpagedevice"
 *PageSize w144h360/2 x 5 in (50.8 x 127.0 mm): "<</PageSize[144 360]/ImagingBBox null>>setpagedevice"
@@ -52,7 +53,8 @@
 
 *OpenUI *PageRegion/Media Size: PickOne
 *OrderDependency: 10 AnySetup *PageRegion
-*DefaultPageRegion: w288h108
+*DefaultPageRegion: w288h113
+*PageRegion w288h113/4 x 1.57 in (101.6 x 39.9 mm): "<</PageSize[288 113]/ImagingBBox null>>setpagedevice"
 *PageRegion w288h108/4 x 1.5 in (101.6 x 38.1 mm): "<</PageSize[288 108]/ImagingBBox null>>setpagedevice"
 *PageRegion w144h288/2 x 4 in (50.8 x 101.6 mm): "<</PageSize[144 288]/ImagingBBox null>>setpagedevice"
 *PageRegion w144h360/2 x 5 in (50.8 x 127.0 mm): "<</PageSize[144 360]/ImagingBBox null>>setpagedevice"
@@ -62,7 +64,8 @@
 *PageRegion w288h432/4 x 6 in (101.6 x 152.4 mm): "<</PageSize[288 432]/ImagingBBox null>>setpagedevice"
 *CloseUI: *PageRegion
 
-*DefaultImageableArea: w288h108
+*DefaultImageableArea: w288h113
+*ImageableArea w288h113: "0 0 288 113"
 *ImageableArea w288h108: "0 0 288 108"
 *ImageableArea w144h288: "0 0 144 288"
 *ImageableArea w144h360: "0 0 144 360"
@@ -71,7 +74,8 @@
 *ImageableArea w288h288: "0 0 288 288"
 *ImageableArea w288h432: "0 0 288 432"
 
-*DefaultPaperDimension: w288h108
+*DefaultPaperDimension: w288h113
+*PaperDimension w288h113: "288 113"
 *PaperDimension w288h108: "288 108"
 *PaperDimension w144h288: "144 288"
 *PaperDimension w144h360: "144 360"

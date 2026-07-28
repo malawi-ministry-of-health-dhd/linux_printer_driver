@@ -17,8 +17,8 @@ class ZplToTsplTests(unittest.TestCase):
 
         self.assertEqual(result.pages, 1)
         self.assertEqual(result.warnings, [])
-        self.assertIn(b"SIZE 101.6 mm,38.1 mm\r\n", result.data)
-        self.assertIn(b"BOX 8,8,803,297,3\r\n", result.data)
+        self.assertIn(b"SIZE 101.6 mm,39.9 mm\r\n", result.data)
+        self.assertIn(b"BOX 8,8,803,311,3\r\n", result.data)
         self.assertIn(
             b'BARCODE 238,30,"128",130,0,0,3,3,"JOHNDOE"\r\n',
             result.data,
@@ -61,7 +61,7 @@ class ZplToTsplTests(unittest.TestCase):
         )
         result = translate_zpl(source, Settings())
 
-        self.assertIn(b"SIZE 101.6 mm,38.1 mm\r\n", result.data)
+        self.assertIn(b"SIZE 101.6 mm,39.9 mm\r\n", result.data)
         self.assertNotIn(b"SIZE 93.8 mm,56.3 mm\r\n", result.data)
         self.assertIn(
             b'TEXT 10,15,"1",0,3,2,"John Banda - 1969-03-11"\r\n',
@@ -106,9 +106,9 @@ class ZplToTsplTests(unittest.TestCase):
         self.assertGreater(len(standard_lines), 1)
         self.assertGreater(len(smaller_lines), 1)
         self.assertNotEqual(len(standard_lines), len(smaller_lines))
-        self.assertIn(b"SIZE 101.6 mm,38.1 mm\r\n", standard.data)
+        self.assertIn(b"SIZE 101.6 mm,39.9 mm\r\n", standard.data)
         self.assertIn(b"SIZE 80.0 mm,30.0 mm\r\n", smaller.data)
-        self.assertLess(max(int(y) for y, _line in standard_lines), 305)
+        self.assertLess(max(int(y) for y, _line in standard_lines), 319)
         self.assertLess(max(int(y) for y, _line in smaller_lines), 240)
 
         for result, lines in ((standard, standard_lines), (smaller, smaller_lines)):

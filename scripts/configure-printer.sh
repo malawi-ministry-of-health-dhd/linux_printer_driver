@@ -5,7 +5,7 @@ set -eu
 queue=${QUEUE:-OCOM_Ubuntu_Driver}
 uri=${URI:-}
 method=${METHOD:-Direct}
-page_size=${PAGE_SIZE:-w288h108}
+page_size=${PAGE_SIZE:-w288h113}
 paper_type=${PAPER_TYPE:-LabelGaps}
 gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
@@ -52,7 +52,7 @@ is_positive_number()
 
 lowercase_page_size=$(printf '%s' "$page_size" | tr '[:upper:]' '[:lower:]')
 case "$lowercase_page_size" in
-  w288h108|w144h288|w144h360|w216h288|w216h432|w288h288|w288h432)
+  w288h113|w288h108|w144h288|w144h360|w216h288|w216h432|w288h288|w288h432)
     ;;
   custom.*)
     dimensions=${lowercase_page_size#custom.}
