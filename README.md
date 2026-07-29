@@ -13,6 +13,7 @@ its target media is configured for:
 - Default label gap: 3 mm
 - Default speed: 5 inches/second
 - Default darkness: 8
+- Default post-print action: none (no tear-mode backfeed)
 
 The 25 mm roll core is a physical media property and needs no CUPS or TSPL
 setting. The PPD also includes the manufacturer's 2 × 4, 2 × 5, 3 × 4, 3 × 6,
@@ -35,7 +36,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.1.0+git42.a1b2c3d`.
+package version such as `1.1.1+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -63,8 +64,8 @@ installation it:
 2. Starts or restarts CUPS.
 3. Detects the connected USB label printer and creates
    `OCOM_Ubuntu_Driver`.
-4. Applies direct-thermal, 101.6 × 39.9 mm, 3 mm gap, speed 5, and darkness 8
-   defaults.
+4. Applies direct-thermal, 101.6 × 39.9 mm, 3 mm gap, speed 5, darkness 8,
+   and no-backfeed defaults.
 5. Submits the included ZPL barcode test label through CUPS.
 
 Build an amd64 Ubuntu package from macOS, Linux, or another Docker host:
@@ -76,7 +77,7 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.1.0_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.1.1_amd64.deb
 ```
 
 Copy it to an Ubuntu 24.04 or newer computer (or Ubuntu 22.04 with Node.js 18+
@@ -84,14 +85,14 @@ already installed), connect and power on the printer, then install it with
 `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.0_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.1_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.0_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.1_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -112,6 +113,9 @@ sudo ocom-t4201-setup --no-test
 
 # Configure 80 x 30 mm labels without printing the fixed-size sample
 sudo ocom-t4201-setup --label-size 80x30mm --no-test
+
+# Opt into tear positioning if the label must stop at the tear bar
+sudo ocom-t4201-setup --post-action TearOff --no-test
 
 # Select a printer when multiple USB printers are connected
 lpinfo -v | grep -i usb
@@ -244,6 +248,42 @@ the printable label itself; configure the space between labels separately with
 The configured CUPS media size is authoritative for PDF, ZPL, and EPL jobs.
 ZPL `^PW`/`^LL` and EPL `q`/`Q` remain logical layout
 declarations; they cannot change the physical PDF page or printer feed length.
+
+### If one job advances across two labels
+
+The `PageSize` height is the adhesive label face only. Do not include the gap
+or backing pitch in that height: TSPL receives the face as `SIZE` and the
+inter-label space separately as `GAP`. For a 38.1 mm-high label with a 3 mm
+gap, use:
+
+```sh
+sudo lpadmin -p OCOM_Ubuntu_Driver \
+  -o PageSize=w288h108 \
+  -o GapsHeight=3 \
+  -o PostAction=None \
+  -o copies=1
+```
+
+For an actual 39.9 mm-high label, keep `PageSize=w288h113`. `PostAction=None`
+keeps the next label origin at the print head; `TearOff` deliberately advances
+the gap to the tear bar and can visibly backtrack before the next job.
+
+If the queue settings are correct but the printer still seeks the following
+gap, calibrate the sensor once after loading the roll. Calibration intentionally
+feeds two or three labels:
+
+```sh
+printf 'SIZE 101.6 mm,38.1 mm\r\nGAP 3 mm,0 mm\r\nGAPDETECT 305,24\r\n' |
+  lp -d OCOM_Ubuntu_Driver -o raw
+```
+
+Then submit one test and confirm that CUPS requested one copy:
+
+```sh
+lpoptions -p OCOM_Ubuntu_Driver | tr ' ' '\n' |
+  grep -E '^(PageSize|GapsHeight|PostAction|copies)='
+lpstat -W all -o OCOM_Ubuntu_Driver
+```
 
 Find the printer URI:
 

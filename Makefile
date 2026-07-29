@@ -18,10 +18,11 @@ PAPER_TYPE ?= LabelGaps
 GAP_MM ?= 3
 SPEED ?= 5
 DARKNESS ?= 8
+POST_ACTION ?= None
 SETUP_TEST ?= zpl
 INPUT ?= tests/OCOM_T4201_test_label.zpl
 OUTPUT ?= /tmp/OCOM_T4201_translated.tspl
-VERSION ?= 1.1.0
+VERSION ?= 1.1.1
 DEB_PLATFORM ?= linux/amd64
 DEB_IMAGE ?= node:20-bullseye
 
@@ -57,6 +58,7 @@ pdf-renderer-deps: pdf-renderer/node_modules/.package-lock.json
 check: raster_to_tspl tests/generate_test_raster pdf-renderer-deps
 	./raster_to_tspl </dev/null 2>/dev/null; test $$? -eq 1
 	./tests/generate_test_raster | ./raster_to_tspl >/dev/null
+	./tests/test_raster_filter.sh
 	$(PYTHON) -m unittest tests/test_zpl_translator.py
 	$(NODE) --test tests/test_pdf_renderer.js
 	sh -n scripts/*.sh scripts/ocom-t4201-setup packaging/debian/postinst packaging/debian/postrm
@@ -105,7 +107,8 @@ restart-cups:
 configure:
 	QUEUE="$(QUEUE)" URI="$(URI)" METHOD="$(METHOD)" \
 	PAGE_SIZE="$(PAGE_SIZE)" PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" \
-	SPEED="$(SPEED)" DARKNESS="$(DARKNESS)" PPD_PATH="$(PPD_PATH)" \
+	SPEED="$(SPEED)" DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	PPD_PATH="$(PPD_PATH)" \
 	./scripts/configure-printer.sh
 
 setup: all check install restart-cups configure
@@ -124,7 +127,8 @@ setup: all check install restart-cups configure
 test-printer: tests/generate_test_raster
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
-	DARKNESS="$(DARKNESS)" FILTER_PATH="$(FILTER_DIR)/raster_to_tspl" \
+	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	FILTER_PATH="$(FILTER_DIR)/raster_to_tspl" \
 	RASTER_GENERATOR="$(TEST_RASTER_GENERATOR)" ./scripts/test-printer.sh
 
 sample-pdf:
@@ -133,24 +137,28 @@ sample-pdf:
 test-pdf:
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
-	DARKNESS="$(DARKNESS)" SAMPLE_FILE="$(SAMPLE_PDF)" \
+	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	SAMPLE_FILE="$(SAMPLE_PDF)" \
 	./scripts/print-sample.sh pdf
 
 test-tspl:
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" GAP_MM="$(GAP_MM)" \
-	SPEED="$(SPEED)" DARKNESS="$(DARKNESS)" SAMPLE_FILE="$(SAMPLE_TSPL)" \
+	SPEED="$(SPEED)" DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	SAMPLE_FILE="$(SAMPLE_TSPL)" \
 	./scripts/print-sample.sh tspl
 
 test-zpl:
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
-	DARKNESS="$(DARKNESS)" SAMPLE_FILE="$(SAMPLE_ZPL)" \
+	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	SAMPLE_FILE="$(SAMPLE_ZPL)" \
 	./scripts/print-sample.sh zpl
 
 test-epl:
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
-	DARKNESS="$(DARKNESS)" SAMPLE_FILE="$(SAMPLE_EPL)" \
+	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	SAMPLE_FILE="$(SAMPLE_EPL)" \
 	./scripts/print-sample.sh epl
 
 translate-zpl:
@@ -174,7 +182,7 @@ help:
 	@echo "make sample-pdf              Regenerate the sample PDF using Node.js"
 	@echo "sudo make configure URI=...  Configure using an explicit USB URI"
 	@echo
-	@echo "Overrides: QUEUE, URI, METHOD, PAGE_SIZE, PAPER_TYPE, GAP_MM, SPEED, DARKNESS, SETUP_TEST"
+	@echo "Overrides: QUEUE, URI, METHOD, PAGE_SIZE, PAPER_TYPE, GAP_MM, SPEED, DARKNESS, POST_ACTION, SETUP_TEST"
 
 clean:
 	rm -f raster_to_tspl tests/generate_test_raster

@@ -1,6 +1,6 @@
 *PPD-Adobe: "4.3"
 *FormatVersion: "4.3"
-*FileVersion: "1.1.0"
+*FileVersion: "1.1.1"
 *LanguageVersion: English
 *LanguageEncoding: ISOLatin1
 *PCFileName: "OCOMT42.PPD"
@@ -165,7 +165,7 @@
 
 *OpenUI *PostAction/Post-Print Action: PickOne
 *OrderDependency: 130 AnySetup *PostAction
-*DefaultPostAction: TearOff
+*DefaultPostAction: None
 *PostAction None/None: ""
 *PostAction TearOff/Tear Off: ""
 *PostAction PeelOff/Peel Off: ""

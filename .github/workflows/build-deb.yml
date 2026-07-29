@@ -105,18 +105,28 @@ jobs:
                 printf "%s\n" "$graph" | grep -q "ocom_pdf_to_raster"
                 printf "%s\n" "$graph" | grep -q "raster_to_tspl"
 
-                output="/tmp/${language}-output.tspl"
-                cupsfilter -e \
-                  -p /usr/share/ppd/ocom/OCOM_T4201_Linux.ppd \
-                  -i "application/vnd.ocom-${language}" \
-                  -m printer/foo \
-                  -o PageSize=w288h113 \
-                  -o PaperType=LabelGaps \
-                  -o GapsHeight=3 \
-                  "$sample" > "$output"
-                grep -a -q "^SIZE 101.6 mm,39.9 mm" "$output"
-                grep -a -q "^BITMAP 0,0,102,319,0," "$output"
-                test "$(grep -a -c "^PRINT 1,1" "$output")" -eq 1
+                for media_spec in \
+                  "w288h113|39.9|319" \
+                  "w288h108|38.1|304"; do
+                  IFS="|" read -r page_size height_mm height_dots <<< \
+                    "$media_spec"
+                  output="/tmp/${language}-${page_size}-output.tspl"
+                  cupsfilter -e \
+                    -p /usr/share/ppd/ocom/OCOM_T4201_Linux.ppd \
+                    -i "application/vnd.ocom-${language}" \
+                    -m printer/foo \
+                    -o "PageSize=$page_size" \
+                    -o PaperType=LabelGaps \
+                    -o GapsHeight=3 \
+                    -o PostAction=None \
+                    "$sample" > "$output"
+                  grep -a -q "^SIZE 101.6 mm,${height_mm} mm" "$output"
+                  grep -a -q \
+                    "^BITMAP 0,0,102,${height_dots},0," "$output"
+                  test "$(grep -a -c "^PRINT 1,1" "$output")" -eq 1
+                  grep -a -q "^SET TEAR OFF" "$output"
+                  ! grep -a -q "^SET TEAR ON" "$output"
+                done
               done
             '
 

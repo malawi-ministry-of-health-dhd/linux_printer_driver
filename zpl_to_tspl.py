@@ -1010,7 +1010,7 @@ class Label:
                 f"DIRECTION {self.direction},0\r\n".encode(),
                 b"REFERENCE 0,0\r\n",
                 b"OFFSET 0.0 mm\r\n",
-                b"SET TEAR ON\r\n",
+                b"SET TEAR OFF\r\n",
                 b"SET PEEL OFF\r\n",
                 b"SET CUTTER OFF\r\n",
                 b"CLS\r\n",

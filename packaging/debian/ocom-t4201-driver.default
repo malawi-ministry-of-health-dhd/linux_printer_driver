@@ -12,4 +12,6 @@ OCOM_PAPER_TYPE=LabelGaps
 OCOM_GAP_MM=3
 OCOM_SPEED=5
 OCOM_DARKNESS=8
+# None keeps the next label at the print-head origin without tear-mode backfeed.
+OCOM_POST_ACTION=None
 OCOM_PRINT_TEST=yes

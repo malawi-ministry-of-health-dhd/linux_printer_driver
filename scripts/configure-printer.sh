@@ -10,6 +10,7 @@ paper_type=${PAPER_TYPE:-LabelGaps}
 gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
+post_action=${POST_ACTION:-None}
 ppd_path=${PPD_PATH:-}
 
 fail()
@@ -32,6 +33,11 @@ done
 case "$method" in
   Direct|Transfer) ;;
   *) fail "METHOD must be Direct or Transfer" ;;
+esac
+
+case "$post_action" in
+  None|TearOff|PeelOff|Cut) ;;
+  *) fail "POST_ACTION must be None, TearOff, PeelOff, or Cut" ;;
 esac
 
 is_positive_number()
@@ -132,7 +138,9 @@ lpadmin -p "$queue" \
   -o "PaperType=$paper_type" \
   -o "GapsHeight=$gap_mm" \
   -o "PrintSpeed=$speed" \
-  -o "Darkness=$darkness"
+  -o "Darkness=$darkness" \
+  -o "PostAction=$post_action" \
+  -o copies=1
 
 cupsenable "$queue"
 cupsaccept "$queue"

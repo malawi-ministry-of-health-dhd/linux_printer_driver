@@ -18,6 +18,7 @@ fi
 : "${OCOM_GAP_MM:=3}"
 : "${OCOM_SPEED:=5}"
 : "${OCOM_DARKNESS:=8}"
+: "${OCOM_POST_ACTION:=None}"
 : "${OCOM_PRINT_TEST:=yes}"
 
 ppd_path=${OCOM_PPD_PATH:-/usr/share/ppd/ocom/OCOM_T4201_Linux.ppd}
@@ -37,6 +38,7 @@ Options:
   --page-size NAME   Set a named or Custom.WIDTHxHEIGHT CUPS size
   --direct           Configure direct-thermal printing (default)
   --transfer         Configure thermal-transfer printing
+  --post-action MODE Use None, TearOff, PeelOff, or Cut (default: None)
   --test             Print the included ZPL test label
   --no-test          Configure without printing
   --automatic        Non-interactive package post-install mode
@@ -93,6 +95,11 @@ while [ "$#" -gt 0 ]; do
       OCOM_METHOD=Transfer
       shift
       ;;
+    --post-action)
+      [ "$#" -ge 2 ] || fail "--post-action requires a value"
+      OCOM_POST_ACTION=$2
+      shift 2
+      ;;
     --test)
       OCOM_PRINT_TEST=yes
       shift
@@ -123,6 +130,11 @@ case "$OCOM_PRINT_TEST" in
   *) fail "OCOM_PRINT_TEST must be yes or no in $config_file" ;;
 esac
 
+case "$OCOM_POST_ACTION" in
+  None|TearOff|PeelOff|Cut) ;;
+  *) fail "OCOM_POST_ACTION must be None, TearOff, PeelOff, or Cut in $config_file" ;;
+esac
+
 [ -x "$support_dir/configure-printer.sh" ] ||
   fail "driver support files are missing; reinstall the Debian package"
 [ -r "$ppd_path" ] ||
@@ -145,6 +157,7 @@ if ! QUEUE="$OCOM_QUEUE" \
   GAP_MM="$OCOM_GAP_MM" \
   SPEED="$OCOM_SPEED" \
   DARKNESS="$OCOM_DARKNESS" \
+  POST_ACTION="$OCOM_POST_ACTION" \
   PPD_PATH="$ppd_path" \
   "$support_dir/configure-printer.sh"; then
   if [ "$automatic" = yes ]; then
@@ -170,6 +183,7 @@ if [ "$OCOM_PRINT_TEST" = yes ]; then
   GAP_MM="$OCOM_GAP_MM" \
   SPEED="$OCOM_SPEED" \
   DARKNESS="$OCOM_DARKNESS" \
+  POST_ACTION="$OCOM_POST_ACTION" \
   SAMPLE_FILE="$sample_dir/OCOM_T4201_test_label.zpl" \
   "$support_dir/print-sample.sh" zpl
 else

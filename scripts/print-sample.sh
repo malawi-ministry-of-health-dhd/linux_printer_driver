@@ -11,6 +11,7 @@ paper_type=${PAPER_TYPE:-LabelGaps}
 gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
+post_action=${POST_ACTION:-None}
 
 fail()
 {
@@ -27,6 +28,30 @@ case "$method" in
   Direct) ribbon=OFF ;;
   Transfer) ribbon=ON ;;
   *) fail "METHOD must be Direct or Transfer" ;;
+esac
+
+case "$post_action" in
+  None)
+    tear=OFF
+    peel=OFF
+    cutter=OFF
+    ;;
+  TearOff)
+    tear=ON
+    peel=OFF
+    cutter=OFF
+    ;;
+  PeelOff)
+    tear=OFF
+    peel=ON
+    cutter=OFF
+    ;;
+  Cut)
+    tear=OFF
+    peel=OFF
+    cutter=1
+    ;;
+  *) fail "POST_ACTION must be None, TearOff, PeelOff, or Cut" ;;
 esac
 
 for command_name in lp lpstat; do
@@ -51,6 +76,7 @@ printf 'Submitting one physical %s test label to %s.\n' \
 if [ "$sample_type" = "pdf" ]; then
   job_result=$(lp \
     -d "$queue" \
+    -n 1 \
     -t "OCOM OCBP-T4201 PDF test" \
     -o "PageSize=$page_size" \
     -o "MediaMethod=$method" \
@@ -58,6 +84,7 @@ if [ "$sample_type" = "pdf" ]; then
     -o "GapsHeight=$gap_mm" \
     -o "PrintSpeed=$speed" \
     -o "Darkness=$darkness" \
+    -o "PostAction=$post_action" \
     -o fit-to-page=false \
     -o scaling=100 \
     "$sample_file")
@@ -70,16 +97,23 @@ elif [ "$sample_type" = "tspl" ]; then
     -v ribbon="$ribbon" \
     -v gap="$gap_mm" \
     -v speed="$speed" \
-    -v darkness="$darkness" '
+    -v darkness="$darkness" \
+    -v tear="$tear" \
+    -v peel="$peel" \
+    -v cutter="$cutter" '
       /^GAP / { printf "GAP %s.0 mm,0.0 mm\r\n", gap; next }
       /^SPEED / { printf "SPEED %s\r\n", speed; next }
       /^DENSITY / { printf "DENSITY %s\r\n", darkness; next }
       /^SET RIBBON / { printf "SET RIBBON %s\r\n", ribbon; next }
+      /^SET TEAR / { printf "SET TEAR %s\r\n", tear; next }
+      /^SET PEEL / { printf "SET PEEL %s\r\n", peel; next }
+      /^SET CUTTER / { printf "SET CUTTER %s\r\n", cutter; next }
       { sub(/\r$/, ""); printf "%s\r\n", $0 }
     ' "$sample_file" > "$prepared_tspl"
 
   job_result=$(lp \
     -d "$queue" \
+    -n 1 \
     -t "OCOM OCBP-T4201 raw TSPL test" \
     -o raw \
     "$prepared_tspl")
@@ -93,6 +127,7 @@ else
   fi
   job_result=$(lp \
     -d "$queue" \
+    -n 1 \
     -t "$command_title" \
     -o "document-format=$command_format" \
     -o "PageSize=$page_size" \
@@ -101,6 +136,7 @@ else
     -o "GapsHeight=$gap_mm" \
     -o "PrintSpeed=$speed" \
     -o "Darkness=$darkness" \
+    -o "PostAction=$post_action" \
     "$sample_file")
 fi
 

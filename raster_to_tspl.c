@@ -144,7 +144,7 @@ load_settings(const char *option_string, filter_settings_t *settings)
   int parsed;
 
   settings->media_type = MEDIA_GAP;
-  settings->post_action = ACTION_TEAR;
+  settings->post_action = ACTION_NONE;
   settings->gap_mm = 3;
   settings->speed = 5;
   settings->darkness = 8;
@@ -185,6 +185,8 @@ load_settings(const char *option_string, filter_settings_t *settings)
   if (value != NULL) {
     if (strcasecmp(value, "None") == 0)
       settings->post_action = ACTION_NONE;
+    else if (strcasecmp(value, "TearOff") == 0)
+      settings->post_action = ACTION_TEAR;
     else if (strcasecmp(value, "PeelOff") == 0)
       settings->post_action = ACTION_PEEL;
     else if (strcasecmp(value, "Cut") == 0)
@@ -419,27 +421,40 @@ write_page_setup(const cups_page_header2_t *header,
       !write_command("SET RIBBON %s\r\n", settings->ribbon ? "ON" : "OFF") ||
       !write_command("DIRECTION 0,0\r\n") ||
       !write_command("REFERENCE %d,%d\r\n", x_dots, y_dots) ||
-      !write_command("OFFSET 0.0 mm\r\n") ||
-      !write_command("SET TEAR OFF\r\n") ||
-      !write_command("SET PEEL OFF\r\n") ||
-      !write_command("SET CUTTER OFF\r\n")) {
+      !write_command("OFFSET 0.0 mm\r\n")) {
     return false;
   }
 
+  /*
+   * Emit only the selected post-print mode. Toggling TEAR OFF and immediately
+   * back ON for every page makes tear-mode printers backtrack the next label
+   * before printing. Disable only the mutually exclusive modes that can
+   * conflict with the selected action.
+   */
   switch (settings->post_action) {
     case ACTION_TEAR:
-      if (!write_command("SET TEAR ON\r\n"))
+      if (!write_command("SET PEEL OFF\r\n") ||
+          !write_command("SET CUTTER OFF\r\n") ||
+          !write_command("SET TEAR ON\r\n"))
         return false;
       break;
     case ACTION_PEEL:
-      if (!write_command("SET PEEL ON\r\n"))
+      if (!write_command("SET TEAR OFF\r\n") ||
+          !write_command("SET CUTTER OFF\r\n") ||
+          !write_command("SET PEEL ON\r\n"))
         return false;
       break;
     case ACTION_CUT:
-      if (!write_command("SET CUTTER 1\r\n"))
+      if (!write_command("SET TEAR OFF\r\n") ||
+          !write_command("SET PEEL OFF\r\n") ||
+          !write_command("SET CUTTER 1\r\n"))
         return false;
       break;
     case ACTION_NONE:
+      if (!write_command("SET TEAR OFF\r\n") ||
+          !write_command("SET PEEL OFF\r\n") ||
+          !write_command("SET CUTTER OFF\r\n"))
+        return false;
       break;
   }
 

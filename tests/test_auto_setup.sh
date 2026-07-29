@@ -34,6 +34,8 @@ if grep -Fq 'OfficeJet' "$mock_log"; then
 fi
 grep -Fq '<document-format=application/vnd.ocom-zpl>' "$mock_log"
 grep -Fq 'OCOM_T4201_test_label.zpl>' "$mock_log"
+grep -Fq '<-o> <PostAction=None>' "$mock_log"
+grep -Fq '<-o> <copies=1>' "$mock_log"
 
 : > "$mock_log"
 PATH="$mock_bin:/usr/bin:/bin" \
@@ -60,6 +62,7 @@ OCOM_PPD_PATH="$project_root/OCOM_T4201_Linux.ppd" \
   --automatic --no-test --label-size 80x30mm
 
 grep -Fq '<-o> <PageSize=Custom.80x30mm>' "$mock_log"
+grep -Fq '<-o> <PostAction=None>' "$mock_log"
 
 if PATH="$mock_bin:/usr/bin:/bin" \
   MOCK_CUPS_LOG="$mock_log" \
