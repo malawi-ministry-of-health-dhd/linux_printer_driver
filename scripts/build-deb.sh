@@ -3,7 +3,7 @@
 set -eu
 
 package_name=ocom-ocbp-t4201-driver
-version=${VERSION:-1.0.8}
+version=${VERSION:-1.1.0}
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 build_dir=${BUILD_DIR:-"$project_root/build/deb"}
 dist_dir=${DIST_DIR:-"$project_root/dist"}
@@ -17,7 +17,7 @@ fail()
 [ "$(uname -s)" = Linux ] ||
   fail "Debian packages must contain a Linux binary; run 'make deb-docker' from macOS"
 
-for command_name in dpkg dpkg-deb install sed du md5sum; do
+for command_name in dpkg dpkg-deb install sed du md5sum node npm; do
   command -v "$command_name" >/dev/null 2>&1 ||
     fail "required package-build command not found: $command_name"
 done
@@ -45,6 +45,7 @@ install -d \
   "$package_root/etc/default" \
   "$package_root/usr/lib/cups/filter" \
   "$package_root/usr/lib/ocom-t4201" \
+  "$package_root/usr/lib/ocom-t4201/pdf-renderer" \
   "$package_root/usr/sbin" \
   "$package_root/usr/share/cups/mime" \
   "$package_root/usr/share/doc/$package_name" \
@@ -57,6 +58,31 @@ install -m 0755 \
 install -m 0755 \
   "$project_root/zpl_to_tspl.py" \
   "$package_root/usr/lib/cups/filter/zpl_to_tspl"
+install -m 0755 \
+  "$project_root/filters/ocom_zpl_to_pdf" \
+  "$package_root/usr/lib/cups/filter/ocom_zpl_to_pdf"
+install -m 0755 \
+  "$project_root/filters/ocom_epl_to_pdf" \
+  "$package_root/usr/lib/cups/filter/ocom_epl_to_pdf"
+install -m 0755 \
+  "$project_root/filters/ocom_pdf_to_raster" \
+  "$package_root/usr/lib/cups/filter/ocom_pdf_to_raster"
+install -m 0755 \
+  "$project_root/pdf-renderer/cups-command-to-pdf.js" \
+  "$package_root/usr/lib/ocom-t4201/pdf-renderer/cups-command-to-pdf.js"
+install -m 0644 \
+  "$project_root/pdf-renderer/zpl-to-pdf.js" \
+  "$package_root/usr/lib/ocom-t4201/pdf-renderer/zpl-to-pdf.js"
+install -m 0644 \
+  "$project_root/pdf-renderer/epl-to-pdf.js" \
+  "$package_root/usr/lib/ocom-t4201/pdf-renderer/epl-to-pdf.js"
+install -m 0644 \
+  "$project_root/pdf-renderer/package.json" \
+  "$project_root/pdf-renderer/package-lock.json" \
+  "$package_root/usr/lib/ocom-t4201/pdf-renderer/"
+cp -R \
+  "$project_root/pdf-renderer/node_modules" \
+  "$package_root/usr/lib/ocom-t4201/pdf-renderer/node_modules"
 install -m 0755 \
   "$project_root/scripts/configure-printer.sh" \
   "$package_root/usr/lib/ocom-t4201/configure-printer.sh"
@@ -79,6 +105,9 @@ install -m 0644 \
 install -m 0644 \
   "$project_root/tests/OCOM_T4201_test_label.zpl" \
   "$package_root/usr/share/ocom-t4201/OCOM_T4201_test_label.zpl"
+install -m 0644 \
+  "$project_root/tests/OCOM_T4201_test_label.epl" \
+  "$package_root/usr/share/ocom-t4201/OCOM_T4201_test_label.epl"
 install -m 0644 \
   "$project_root/tests/OCOM_T4201_test_commands.tspl" \
   "$package_root/usr/share/ocom-t4201/OCOM_T4201_test_commands.tspl"

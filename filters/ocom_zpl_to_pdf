@@ -1,0 +1,6 @@
+#!/bin/sh
+
+set -eu
+export OCOM_COMMAND_LANGUAGE=ZPL
+exec /usr/bin/node \
+  /usr/lib/ocom-t4201/pdf-renderer/cups-command-to-pdf.js "$@"

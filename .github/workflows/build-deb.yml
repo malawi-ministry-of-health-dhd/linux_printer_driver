@@ -29,11 +29,18 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential \
             cups-client \
+            cups-filters \
             dpkg-dev \
             file \
+            ghostscript \
             libcups2-dev \
             libcupsimage2-dev \
             python3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
       - name: Select Debian package version
         id: package-version
@@ -52,7 +59,7 @@ jobs:
       - name: Build and test Debian package
         run: make deb VERSION="${{ steps.package-version.outputs.version }}"
 
-      - name: Inspect package and smoke-test ZPL translation
+      - name: Inspect package and smoke-test command-to-PDF filter chains
         shell: bash
         run: |
           set -euo pipefail
@@ -70,12 +77,48 @@ jobs:
 
           file "$package_root/usr/lib/cups/filter/raster_to_tspl" |
             grep -q 'ELF 64-bit'
-          "$package_root/usr/lib/cups/filter/zpl_to_tspl" \
-            "$package_root/usr/share/ocom-t4201/OCOM_T4201_test_label.zpl" \
-            > "$package_root/test-output.tspl"
-          grep -a -q 'BARCODE.*JOHNDOE' "$package_root/test-output.tspl"
-          grep -a -q 'JOHN DOE' "$package_root/test-output.tspl"
-          grep -a -q 'PRINT 1,1' "$package_root/test-output.tspl"
+
+          package_basename="$(basename "$package")"
+          docker run --rm \
+            --platform linux/amd64 \
+            -e "PACKAGE_BASENAME=$package_basename" \
+            -v "$PWD:/src:ro" \
+            ubuntu:24.04 \
+            bash -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              cp "/src/dist/$PACKAGE_BASENAME" /tmp/ocom-driver.deb
+              apt-get update
+              apt-get install -y --no-install-recommends /tmp/ocom-driver.deb
+
+              node_major="$(node --version | sed -E "s/^v([0-9]+).*/\1/")"
+              test "$node_major" -ge 18
+
+              for language in zpl epl; do
+                sample="/usr/share/ocom-t4201/OCOM_T4201_test_label.${language}"
+                graph="$(cupsfilter -e --list-filters \
+                  -p /usr/share/ppd/ocom/OCOM_T4201_Linux.ppd \
+                  -i "application/vnd.ocom-${language}" \
+                  -m printer/foo "$sample")"
+                printf "%s\n" "$graph"
+                printf "%s\n" "$graph" |
+                  grep -q "ocom_${language}_to_pdf"
+                printf "%s\n" "$graph" | grep -q "ocom_pdf_to_raster"
+                printf "%s\n" "$graph" | grep -q "raster_to_tspl"
+
+                output="/tmp/${language}-output.tspl"
+                cupsfilter -e \
+                  -p /usr/share/ppd/ocom/OCOM_T4201_Linux.ppd \
+                  -i "application/vnd.ocom-${language}" \
+                  -m printer/foo \
+                  -o PageSize=w288h113 \
+                  -o PaperType=LabelGaps \
+                  -o GapsHeight=3 \
+                  "$sample" > "$output"
+                grep -a -q "^SIZE 101.6 mm,39.9 mm" "$output"
+                grep -a -q "^BITMAP 0,0,102,319,0," "$output"
+                test "$(grep -a -c "^PRINT 1,1" "$output")" -eq 1
+              done
+            '
 
           (
             cd dist

@@ -18,13 +18,11 @@ fi
 : "${OCOM_GAP_MM:=3}"
 : "${OCOM_SPEED:=5}"
 : "${OCOM_DARKNESS:=8}"
-: "${OCOM_ZPL_FONT_MODE:=NoOversize}"
 : "${OCOM_PRINT_TEST:=yes}"
 
 ppd_path=${OCOM_PPD_PATH:-/usr/share/ppd/ocom/OCOM_T4201_Linux.ppd}
 support_dir=${OCOM_SUPPORT_DIR:-/usr/lib/ocom-t4201}
 sample_dir=${OCOM_SAMPLE_DIR:-/usr/share/ocom-t4201}
-translator_path=${OCOM_TRANSLATOR_PATH:-/usr/lib/cups/filter/zpl_to_tspl}
 automatic=no
 
 usage()
@@ -37,8 +35,6 @@ Options:
   --queue NAME       Set the CUPS queue name
   --label-size SIZE  Set custom media, for example 80x30mm
   --page-size NAME   Set a named or Custom.WIDTHxHEIGHT CUPS size
-  --zpl-font-mode MODE
-                     Set NoOversize (default) or Closest
   --direct           Configure direct-thermal printing (default)
   --transfer         Configure thermal-transfer printing
   --test             Print the included ZPL test label
@@ -87,11 +83,6 @@ while [ "$#" -gt 0 ]; do
     --page-size)
       [ "$#" -ge 2 ] || fail "--page-size requires a value"
       OCOM_PAGE_SIZE=$2
-      shift 2
-      ;;
-    --zpl-font-mode|--font-mode)
-      [ "$#" -ge 2 ] || fail "$1 requires a value"
-      OCOM_ZPL_FONT_MODE=$2
       shift 2
       ;;
     --direct)
@@ -154,7 +145,6 @@ if ! QUEUE="$OCOM_QUEUE" \
   GAP_MM="$OCOM_GAP_MM" \
   SPEED="$OCOM_SPEED" \
   DARKNESS="$OCOM_DARKNESS" \
-  ZPL_FONT_MODE="$OCOM_ZPL_FONT_MODE" \
   PPD_PATH="$ppd_path" \
   "$support_dir/configure-printer.sh"; then
   if [ "$automatic" = yes ]; then
@@ -180,9 +170,7 @@ if [ "$OCOM_PRINT_TEST" = yes ]; then
   GAP_MM="$OCOM_GAP_MM" \
   SPEED="$OCOM_SPEED" \
   DARKNESS="$OCOM_DARKNESS" \
-  ZPL_FONT_MODE="$OCOM_ZPL_FONT_MODE" \
   SAMPLE_FILE="$sample_dir/OCOM_T4201_test_label.zpl" \
-  TRANSLATOR_PATH="$translator_path" \
   "$support_dir/print-sample.sh" zpl
 else
   printf 'Physical test print skipped.\n'

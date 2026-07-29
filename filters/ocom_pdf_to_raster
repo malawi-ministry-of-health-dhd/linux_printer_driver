@@ -1,0 +1,33 @@
+#!/bin/sh
+
+set -eu
+
+server_bin=${CUPS_SERVERBIN:-/usr/lib/cups}
+filter_dir=$server_bin/filter
+
+# Intermediate CUPS filters must read the previous filter's stdout. Discard a
+# source filename if a standalone test harness propagated it to every stage.
+case "$#" in
+  5) ;;
+  6) set -- "$1" "$2" "$3" "$4" "$5" ;;
+  *)
+    printf '%s\n' \
+      "ERROR: usage: ocom_pdf_to_raster job-id user title copies options [file]" >&2
+    exit 1
+    ;;
+esac
+
+# cups-filters 1.x exposes gstoraster. cups-filters 2.x replaces it with the
+# universal filter, which needs the real intermediate input type because CUPS
+# otherwise leaves CONTENT_TYPE set to the job's original ZPL/EPL type.
+export CONTENT_TYPE=application/pdf
+if [ -x "$filter_dir/gstoraster" ]; then
+  exec "$filter_dir/gstoraster" "$@"
+fi
+if [ -x "$filter_dir/universal" ]; then
+  exec "$filter_dir/universal" "$@"
+fi
+
+printf '%s\n' \
+  "ERROR: neither gstoraster nor universal is installed in $filter_dir" >&2
+exit 1

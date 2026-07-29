@@ -1,3 +1,5 @@
-# ZPL II jobs for the host-side OCOM ZPL-to-TSPL2 translator.
+# Original command streams accepted by the driver-owned PDF renderer.
 application/vnd.ocom-zpl zpl string(0,"^XA")
+application/vnd.ocom-epl epl
+application/vnd.ocom-pdf
 application/vnd.ocom-tspl

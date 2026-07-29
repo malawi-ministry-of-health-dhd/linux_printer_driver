@@ -5,10 +5,9 @@ Priority: optional
 Architecture: @ARCH@
 Maintainer: OCOM Driver Maintainers <support@example.invalid>
 Installed-Size: @INSTALLED_SIZE@
-Depends: cups, cups-client, python3, libcups2 | libcups2t64, libcupsimage2 | libcupsimage2t64
-Recommends: cups-filters, ghostscript
-Description: CUPS driver and ZPL translator for the OCOM OCBP-T4201
+Depends: cups, cups-client, cups-filters, ghostscript, nodejs (>= 18.0.0), python3, libcups2 | libcups2t64, libcupsimage2 | libcupsimage2t64
+Description: CUPS driver and ZPL/EPL PDF renderer for the OCOM OCBP-T4201
  Provides a 203 dpi CUPS raster-to-TSPL2 filter, PPD, host-side
- ZPL-to-TSPL2 translator with field-block wrapping and strict font sizing,
- named and custom label sizes, 101.6 x 39.9 mm defaults, automatic USB queue
- configuration, and a ZPL barcode test print.
+ ZPL/EPL-to-PDF renderer, exact configured-media clipping, named and custom
+ label sizes, 101.6 x 39.9 mm defaults, automatic USB queue configuration,
+ and ZPL and EPL test labels.

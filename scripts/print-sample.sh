@@ -11,8 +11,6 @@ paper_type=${PAPER_TYPE:-LabelGaps}
 gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
-zpl_font_mode=${ZPL_FONT_MODE:-NoOversize}
-translator_path=${TRANSLATOR_PATH:-/usr/lib/cups/filter/zpl_to_tspl}
 
 fail()
 {
@@ -21,8 +19,8 @@ fail()
 }
 
 case "$sample_type" in
-  pdf|tspl|zpl) ;;
-  *) fail "usage: print-sample.sh pdf|tspl|zpl" ;;
+  pdf|tspl|zpl|epl) ;;
+  *) fail "usage: print-sample.sh pdf|tspl|zpl|epl" ;;
 esac
 
 case "$method" in
@@ -86,20 +84,23 @@ elif [ "$sample_type" = "tspl" ]; then
     -o raw \
     "$prepared_tspl")
 else
-  [ -x "$translator_path" ] ||
-    fail "installed ZPL translator not found or not executable: $translator_path"
-
+  if [ "$sample_type" = "epl" ]; then
+    command_format=application/vnd.ocom-epl
+    command_title="OCOM OCBP-T4201 EPL-to-PDF test"
+  else
+    command_format=application/vnd.ocom-zpl
+    command_title="OCOM OCBP-T4201 ZPL-to-PDF test"
+  fi
   job_result=$(lp \
     -d "$queue" \
-    -t "OCOM OCBP-T4201 ZPL-to-TSPL test" \
-    -o document-format=application/vnd.ocom-zpl \
+    -t "$command_title" \
+    -o "document-format=$command_format" \
     -o "PageSize=$page_size" \
     -o "MediaMethod=$method" \
     -o "PaperType=$paper_type" \
     -o "GapsHeight=$gap_mm" \
     -o "PrintSpeed=$speed" \
     -o "Darkness=$darkness" \
-    -o "ZPLFontMode=$zpl_font_mode" \
     "$sample_file")
 fi
 

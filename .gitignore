@@ -4,3 +4,4 @@ raster_to_tspl
 tests/generate_test_raster
 build/
 dist/
+pdf-renderer/node_modules/

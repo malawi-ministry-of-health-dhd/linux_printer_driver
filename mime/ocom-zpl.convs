@@ -1,2 +1,6 @@
-# Convert host-side ZPL input to the OCOM queue's native TSPL2 format.
-application/vnd.ocom-zpl application/vnd.ocom-tspl 0 zpl_to_tspl
+# Keep the intermediate PDF in an OCOM-specific MIME type so CUPS does not
+# insert scaling or pagination filters. The adapter selects the PDF-to-raster
+# implementation supplied by cups-filters 1.x or 2.x.
+application/vnd.ocom-zpl application/vnd.ocom-pdf 10 ocom_zpl_to_pdf
+application/vnd.ocom-epl application/vnd.ocom-pdf 10 ocom_epl_to_pdf
+application/vnd.ocom-pdf application/vnd.cups-raster 10 ocom_pdf_to_raster

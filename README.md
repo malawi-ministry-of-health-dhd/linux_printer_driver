@@ -1,9 +1,11 @@
 # OCOM OCBP-T4201 Linux CUPS driver
 
-This is a lightweight CUPS raster-to-TSPL2 filter, host-side ZPL-to-TSPL2
-translator, and Linux PPD for the LabelPrinter/OCOM OCBP-T4201. Its hardware
-parameters were taken from the working macOS manufacturer driver and its target
-media is configured for:
+This is a CUPS ZPL/EPL-to-PDF-to-raster-to-TSPL2 driver and Linux PPD for the
+LabelPrinter/OCOM OCBP-T4201. Applications submit their original ZPL or EPL
+bytes to CUPS; the driver renders one exact-size PDF label, standard CUPS
+filters rasterize it, and the native filter sends TSPL2 to the printer. Its
+hardware parameters were taken from the working macOS manufacturer driver and
+its target media is configured for:
 
 - 203 × 203 dpi
 - TSPL2
@@ -20,10 +22,12 @@ setting. The PPD also includes the manufacturer's 2 × 4, 2 × 5, 3 × 4, 3 × 6
 
 Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
-1. Builds and tests the driver on an Ubuntu 22.04 amd64 runner.
+1. Builds and tests the driver on an Ubuntu 22.04 amd64 runner so the compiled
+   filter retains an older Linux runtime baseline.
 2. Creates the installable Debian package.
 3. Verifies its package metadata and Linux ELF filter.
-4. Translates the included ZPL label as a smoke test.
+4. Installs it in a clean Ubuntu 24.04 container and verifies the complete ZPL
+   and EPL → PDF → raster → TSPL filter chains.
 5. Uploads the `.deb` and `SHA256SUMS` as a GitHub Actions artifact retained
    for 30 days.
 6. For pushes to `main`, creates a uniquely tagged GitHub prerelease containing
@@ -31,7 +35,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.0.8+git42.a1b2c3d`.
+package version such as `1.1.0+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -54,7 +58,8 @@ not publish a release.
 The `.deb` performs the full setup automatically. During its first
 installation it:
 
-1. Installs the CUPS raster filter, PPD, ZPL translator, and MIME rules.
+1. Installs the CUPS raster filter, driver-owned ZPL/EPL PDF renderer, PPD,
+   runtime modules, and MIME rules.
 2. Starts or restarts CUPS.
 3. Detects the connected USB label printer and creates
    `OCOM_Ubuntu_Driver`.
@@ -71,21 +76,22 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.0.8_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.1.0_amd64.deb
 ```
 
-Copy it to the Ubuntu computer, connect and power on the printer, then install
-it with `apt` so dependencies are resolved automatically:
+Copy it to an Ubuntu 24.04 or newer computer (or Ubuntu 22.04 with Node.js 18+
+already installed), connect and power on the printer, then install it with
+`apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.8_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.0_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.0.8_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.0_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -115,21 +121,24 @@ sudo ocom-t4201-setup --uri 'usb://THE_EXACT_URI'
 Persistent package defaults can be changed in
 `/etc/default/ocom-t4201-driver`.
 
-On Debian or Ubuntu, the package can also be built natively:
+On Ubuntu 24.04 or a Debian system providing Node.js 18+, the package can also
+be built natively:
 
 ```sh
 sudo apt install -y build-essential cups-client dpkg-dev \
-  libcups2-dev libcupsimage2-dev python3
+  cups-filters ghostscript libcups2-dev libcupsimage2-dev \
+  nodejs npm python3
 make deb
 ```
 
-## Build on Ubuntu
+## Build on Ubuntu 24.04 or newer
 
 Install the CUPS development headers and compile:
 
 ```sh
 sudo apt update
-sudo apt install -y cups cups-filters ghostscript python3 build-essential libcups2-dev libcupsimage2-dev
+sudo apt install -y cups cups-filters ghostscript nodejs npm python3 \
+  build-essential libcups2-dev libcupsimage2-dev
 make
 ```
 
@@ -141,19 +150,16 @@ gcc -O2 -Wall -Wextra -Wpedantic \
   $(cups-config --libs) -lcupsimage
 ```
 
-## Install
+Node.js 18 or newer is required by the bundled PDF renderer. Ubuntu 24.04 and
+newer provide a compatible `nodejs` package in the standard repositories.
+Ubuntu 22.04 requires Node.js 18 or newer from an additional repository before
+this package can be installed.
+
+## Install from source
 
 ```sh
-sudo install -o root -g root -m 0755 \
-  raster_to_tspl /usr/lib/cups/filter/raster_to_tspl
-sudo install -o root -g root -m 0755 \
-  zpl_to_tspl.py /usr/lib/cups/filter/zpl_to_tspl
-sudo install -o root -g root -m 0644 \
-  OCOM_T4201_Linux.ppd /usr/share/ppd/OCOM_T4201_Linux.ppd
-sudo install -o root -g root -m 0644 \
-  mime/ocom-zpl.types /usr/share/cups/mime/ocom-zpl.types
-sudo install -o root -g root -m 0644 \
-  mime/ocom-zpl.convs /usr/share/cups/mime/ocom-zpl.convs
+make
+sudo make install
 sudo systemctl restart cups
 ```
 
@@ -182,7 +188,7 @@ sudo make setup URI='usb://THE_EXACT_URI_FROM_LPINFO'
 
 The setup defaults are a queue named `OCOM_Ubuntu_Driver`, direct thermal
 printing, 101.6 × 39.9 mm gap labels, a 3 mm gap, speed 5, darkness 8, and
-`NoOversize` ZPL font sizing.
+top-left, exact-size PDF rendering.
 Settings can be overridden, for example:
 
 ```sh
@@ -220,7 +226,7 @@ sudo lpadmin -p OCOM_Ubuntu_Driver -o PageSize=Custom.80x30mm
 lpoptions -p OCOM_Ubuntu_Driver | tr ' ' '\n' | grep PageSize
 ```
 
-To override the queue default for only one ZPL job:
+To override the queue default for only one ZPL or EPL job:
 
 ```sh
 lp -d OCOM_Ubuntu_Driver \
@@ -235,46 +241,9 @@ the printable label itself; configure the space between labels separately with
 `OCOM_GAP_MM` in `/etc/default/ocom-t4201-driver`, or `GAP_MM` when using
 `make`. The 25 mm roll core does not change the print geometry.
 
-The configured CUPS media size is authoritative for both PDF/raster and ZPL
-printing. A ZPL `^PW` or `^LL` value that differs from the selected physical
-label produces a warning but cannot make the printer feed a second label.
-
-## Configure ZPL font sizing
-
-`NoOversize` is the default. It treats the width and height in `^A` or `^CF`
-as upper bounds, so the selected native TSPL font cannot be larger than the ZPL
-request. For example, `^A0N,30,30` maps to a square 24 × 24-dot font instead
-of a 24 × 32-dot font.
-
-Set the queue default after installing the package:
-
-```sh
-sudo ocom-t4201-setup --zpl-font-mode NoOversize --no-test
-```
-
-Set it directly through CUPS:
-
-```sh
-sudo lpadmin -p OCOM_Ubuntu_Driver -o ZPLFontMode=NoOversize
-```
-
-Override it for one print job:
-
-```sh
-lp -d OCOM_Ubuntu_Driver \
-  -o ZPLFontMode=NoOversize \
-  -o document-format=application/vnd.ocom-zpl \
-  /path/to/label.zpl
-```
-
-Use `Closest` only when compatibility with the older font mapping is required:
-
-```sh
-sudo ocom-t4201-setup --zpl-font-mode Closest --no-test
-```
-
-The smallest native printer font is 8 × 12 dots. If ZPL requests a smaller
-font, the translator uses that minimum and reports a warning.
+The configured CUPS media size is authoritative for PDF, ZPL, and EPL jobs.
+ZPL `^PW`/`^LL` and EPL `q`/`Q` remain logical layout
+declarations; they cannot change the physical PDF page or printer feed length.
 
 Find the printer URI:
 
@@ -289,7 +258,6 @@ sudo lpadmin -p OCOM_Ubuntu_Driver -E \
   -v 'usb://YOUR_LINUX_USB_URI' \
   -P /usr/share/ppd/OCOM_T4201_Linux.ppd
 sudo lpoptions -p OCOM_Ubuntu_Driver -o PageSize=w288h113
-sudo lpoptions -p OCOM_Ubuntu_Driver -o ZPLFontMode=NoOversize
 sudo cupsenable OCOM_Ubuntu_Driver
 sudo cupsaccept OCOM_Ubuntu_Driver
 ```
@@ -325,7 +293,7 @@ make test-printer METHOD=Transfer DARKNESS=10 SPEED=4
 
 ## Sample PDF and raw TSPL2 commands
 
-Two printable samples are included:
+Four printable samples are included:
 
 - `tests/OCOM_T4201_test_label.pdf` is a true 4 × 1.57 inch PDF that exercises
   CUPS document rendering, the PPD, and the raster-to-TSPL filter.
@@ -334,11 +302,21 @@ Two printable samples are included:
   underneath, and the print command.
 - `tests/OCOM_T4201_test_label.zpl` contains the equivalent source label in
   ZPL II.
+- `tests/OCOM_T4201_test_label.epl` contains a Code 128 and patient text in
+  EPL.
 
 Print the PDF through the complete driver pipeline:
 
 ```sh
 make test-pdf
+```
+
+Render and print the included original command streams through the complete
+driver-owned PDF path:
+
+```sh
+make test-zpl
+make test-epl
 ```
 
 Send the TSPL2 commands directly to the printer, bypassing document rendering:
@@ -347,7 +325,7 @@ Send the TSPL2 commands directly to the printer, bypassing document rendering:
 make test-tspl
 ```
 
-Both commands physically print one label and wait for the job to leave the
+Each test target physically prints one label and waits for the job to leave the
 CUPS queue. The TSPL test target converts the sample to CRLF command endings
 and applies `METHOD`, `GAP_MM`, `SPEED`, and `DARKNESS` overrides before
 printing. For example:
@@ -362,36 +340,43 @@ To regenerate the PDF from its dependency-free source:
 make sample-pdf
 ```
 
-## ZPL input support
+## ZPL and EPL input support
 
-The OCBP-T4201 does not receive ZPL directly. The installed `zpl_to_tspl`
-filter translates supported ZPL commands on Ubuntu and sends native TSPL to
-the printer.
+The OCBP-T4201 does not receive ZPL or EPL directly. CUPS selects one of these
+driver-owned chains from the submitted MIME type:
 
-Submit the included ZPL sample through the complete CUPS ZPL-to-TSPL conversion
-chain and physically print one label:
-
-```sh
-make test-zpl
+```text
+application/vnd.ocom-zpl ─┐
+                          ├─ command-to-PDF → OCOM PDF-to-raster → raster_to_tspl
+application/vnd.ocom-epl ─┘
 ```
 
-Translate a ZPL file without printing:
+The command-to-PDF filter never submits a second CUPS job. It writes filtered
+PDF to stdout, and the next driver stage selects the PDF rasterizer supplied by
+the installed CUPS version. One original request therefore remains one CUPS
+job.
+
+The older direct ZPL-to-TSPL translator remains available as a diagnostic
+command, but it is not used by the normal CUPS print path:
 
 ```sh
 make translate-zpl INPUT=/path/to/label.zpl OUTPUT=/tmp/label.tspl
 ```
 
-After `sudo make setup`, ZPL may also be submitted through CUPS. The `.zpl`
-extension is detected automatically; the document format can be supplied
-explicitly when needed:
+After `sudo make setup`, either language may be submitted through CUPS:
 
 ```sh
 lp -d OCOM_Ubuntu_Driver \
   -o document-format=application/vnd.ocom-zpl \
   /path/to/label.zpl
+
+lp -d OCOM_Ubuntu_Driver \
+  -o document-format=application/vnd.ocom-epl \
+  /path/to/label.epl
 ```
 
-The translator supports:
+The PDF renderer supports the ZPL/EPL commands used by the supplied labels,
+including:
 
 - Label boundaries, size, home/shift, field origin, and field typesetting:
   `^XA`, `^XZ`, `^PW`, `^LL`, `^LH`, `^LS`, `^LT`, `^FO`, `^FT`
@@ -400,29 +385,21 @@ The translator supports:
 - Code 128, Code 39, and QR: `^BY`, `^BC`, `^B3`, `^BQ`
 - Boxes, lines, circles, and uncompressed ASCII graphics:
   `^GB`, `^GC`, `^GFA`
-- Copies, speed, darkness, and orientation: `^PQ`, `^PR`, `^MD`, `~SD`, `^PO`
+- Embedded label copies: `^PQ`
 
-The CUPS `PageSize` remains authoritative for physical media. `^PW` and `^LL`
-are accepted as ZPL layout declarations, but they cannot enlarge or shrink the
-TSPL `SIZE` command beyond the selected label. This prevents a template with
-`^LL450` from feeding 56.3 mm when the configured label is only 39.9 mm high.
-By default, ZPL font dimensions are upper bounds: the driver chooses the
-closest native TSPL bitmap font and multiplier combination that does not exceed
-the requested width or height.
+The renderer makes the selected CUPS `PageSize` the PDF `MediaBox`, `CropBox`,
+`TrimBox`, `BleedBox`, and `ArtBox`, clips every drawing to it, normalizes the
+minimum drawable coordinate to PDF `(0,0)`, and skips command-only empty label
+formats. These rules prevent oversized logical canvases and setup frames from
+feeding a second blank label. Embedded EPL `P` and ZPL `^PQ` copies are
+expanded into real PDF label pages.
 
-For `^FB` fields, the translator wraps at word boundaries and emits one TSPL
-`TEXT` command per visible line. The field width is capped at the remaining
-physical label width. When the requested font and line spacing would exceed
-the configured label height, the translator selects the closest smaller native
-bitmap font that can contain the complete field. It reports a warning if even
-the smallest font cannot contain all text within the requested `^FB` maximum
-line count and physical page height.
-
-This is a bounded translator rather than a complete ZPL firmware emulator.
+This is a bounded renderer rather than a complete printer firmware emulator.
 Compressed `^GF` graphics, stored/downloaded objects (`~DG`, `^XG`, `^XF`),
 advanced field-block typography, and printer-management commands are not
-reproduced. Potentially visible omissions generate CUPS warnings instead of
-being accepted silently.
+reproduced. Malformed or clipped fields and unsupported graphic encodings
+generate CUPS warnings; other unimplemented firmware-management commands may
+be ignored because they do not affect the generated PDF.
 
 Print a PDF at its original size (do not select "fit to page"):
 
@@ -435,7 +412,7 @@ Thermal** in the printer options or use `-o MediaMethod=Direct`.
 
 ## Filter behavior
 
-The filter reads chunked CUPS Raster pages. The PPD requests one-bit `K` raster
+The final filter reads chunked CUPS Raster pages. The PPD requests one-bit `K` raster
 data, so CUPS performs normal document rendering and halftoning. Each page is
 streamed to a TSPL `BITMAP` command one scan line at a time; it does not retain
 the entire page in memory. It also safely accepts 8-bit K/W, RGB, and common

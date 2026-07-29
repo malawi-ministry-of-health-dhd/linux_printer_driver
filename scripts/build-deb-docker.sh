@@ -4,8 +4,8 @@ set -eu
 
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 platform=${DEB_PLATFORM:-linux/amd64}
-image=${DEB_IMAGE:-ubuntu:22.04}
-version=${VERSION:-1.0.8}
+image=${DEB_IMAGE:-node:20-bullseye}
+version=${VERSION:-1.1.0}
 
 command -v docker >/dev/null 2>&1 || {
   printf 'ERROR: Docker is required for make deb-docker\n' >&2
@@ -37,12 +37,33 @@ docker run --rm \
     apt-get install -y --no-install-recommends \
       build-essential \
       cups-client \
+      cups-filters \
       dpkg-dev \
+      ghostscript \
       libcups2-dev \
       libcupsimage2-dev \
       python3
+
+    # Build from an isolated copy so Docker never replaces host-side
+    # local binaries or node_modules with root-owned Linux files.
+    worktree=/work/ocom-driver
+    rm -rf "$worktree"
+    mkdir -p "$worktree"
+    tar \
+      --exclude="./.git" \
+      --exclude="./build" \
+      --exclude="./dist" \
+      --exclude="./pdf-renderer/node_modules" \
+      -C /src -cf - . |
+      tar -C "$worktree" -xf -
+    cd "$worktree"
+
     make clean
     make deb VERSION="$VERSION"
-    make clean
-    chown -R "$HOST_UID:$HOST_GID" /src/build /src/dist 2>/dev/null || true
+
+    install -d /src/dist
+    for artifact in dist/*.deb; do
+      install -m 0644 "$artifact" /src/dist/
+    done
+    chown -R "$HOST_UID:$HOST_GID" /src/dist 2>/dev/null || true
   '
