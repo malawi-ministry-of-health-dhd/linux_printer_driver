@@ -22,7 +22,7 @@ POST_ACTION ?= None
 SETUP_TEST ?= zpl
 INPUT ?= tests/OCOM_T4201_test_label.zpl
 OUTPUT ?= /tmp/OCOM_T4201_translated.tspl
-VERSION ?= 1.1.2
+VERSION ?= 1.1.3
 DEB_PLATFORM ?= linux/amd64
 DEB_IMAGE ?= node:20-bullseye
 

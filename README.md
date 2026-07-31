@@ -36,7 +36,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.1.2+git42.a1b2c3d`.
+package version such as `1.1.3+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -77,7 +77,7 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.1.2_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.1.3_amd64.deb
 ```
 
 Copy it to an Ubuntu 24.04 or newer computer (or Ubuntu 22.04 with Node.js 18+
@@ -85,14 +85,14 @@ already installed), connect and power on the printer, then install it with
 `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.2_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.3_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.2_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.3_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -192,7 +192,7 @@ sudo make setup URI='usb://THE_EXACT_URI_FROM_LPINFO'
 
 The setup defaults are a queue named `OCOM_Ubuntu_Driver`, direct thermal
 printing, 102 × 36 mm gap labels, a 3 mm gap, speed 5, darkness 8, and
-top-left, exact-size PDF rendering.
+coordinate-preserving, exact-size PDF rendering.
 Settings can be overridden, for example:
 
 ```sh
@@ -428,11 +428,12 @@ including:
 - Embedded label copies: `^PQ`
 
 The renderer makes the selected CUPS `PageSize` the PDF `MediaBox`, `CropBox`,
-`TrimBox`, `BleedBox`, and `ArtBox`, clips every drawing to it, normalizes the
-minimum drawable coordinate to PDF `(0,0)`, and skips command-only empty label
-formats. These rules prevent oversized logical canvases and setup frames from
-feeding a second blank label. Embedded EPL `P` and ZPL `^PQ` copies are
-expanded into real PDF label pages.
+`TrimBox`, `BleedBox`, and `ArtBox`, clips every drawing to it, preserves EPL
+reference/field coordinates and ZPL label-home/field coordinates, and skips
+command-only empty label formats. These rules retain intentional label margins
+while preventing oversized logical canvases and setup frames from feeding a
+second blank label. Embedded EPL `P` and ZPL `^PQ` copies are expanded into
+real PDF label pages.
 
 This is a bounded renderer rather than a complete printer firmware emulator.
 Compressed `^GF` graphics, stored/downloaded objects (`~DG`, `^XG`, `^XF`),

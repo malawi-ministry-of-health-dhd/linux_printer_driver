@@ -250,18 +250,27 @@ test('PDF-to-raster adapter supports cups-filters 1.x and 2.x via stdin', () => 
   }
 });
 
-test('renders both command languages as one exact-size, top-left PDF label', async () => {
+test('renders both command languages at their supplied coordinates on one exact-size label', async () => {
   const media = mediaFromPageSize('OCOM102x36');
   const epl = await renderEplToPdf(eplSample, media);
   const zpl = await renderZplToPdf(zplSample, media);
+  const eplText = epl.pdf.toString('latin1');
+  const zplText = zpl.pdf.toString('latin1');
 
   assert.equal(epl.pages, 1);
   assert.equal(epl.copies, 1);
   assert.deepEqual(epl.contentOrigins, [{ x: 35, y: 30 }]);
+  assert.match(eplText, /1 0 0 1 12\.413793 86\.944978 Tm/);
+  assert.match(
+    eplText,
+    /\d+(?:\.\d+)? 0 0 -\d+(?:\.\d+)? 17\.73399 81\.576355 cm/,
+  );
   assertExactOneLabelPdf(epl.pdf);
 
   assert.equal(zpl.pages, 1);
   assert.equal(zpl.copies, 1);
+  assert.deepEqual(zpl.contentOrigins, [{ x: 8, y: 8 }]);
+  assert.match(zplText, /2\.837438 2\.837438 \d+(?:\.\d+)? \d+(?:\.\d+)? re/);
   assertExactOneLabelPdf(zpl.pdf);
 });
 
