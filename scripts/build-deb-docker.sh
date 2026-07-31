@@ -5,7 +5,7 @@ set -eu
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 platform=${DEB_PLATFORM:-linux/amd64}
 image=${DEB_IMAGE:-node:20-bullseye}
-version=${VERSION:-1.1.3}
+version=${VERSION:-1.1.4}
 
 command -v docker >/dev/null 2>&1 || {
   printf 'ERROR: Docker is required for make deb-docker\n' >&2

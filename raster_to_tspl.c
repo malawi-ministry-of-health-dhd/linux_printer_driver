@@ -32,6 +32,7 @@
 #define MAX_RASTER_LINE_BYTES (128U * 1024U * 1024U)
 
 typedef enum {
+  MEDIA_CALIBRATED,
   MEDIA_GAP,
   MEDIA_BLACK_MARK,
   MEDIA_CONTINUOUS
@@ -143,7 +144,7 @@ load_settings(const char *option_string, filter_settings_t *settings)
   const char *value;
   int parsed;
 
-  settings->media_type = MEDIA_GAP;
+  settings->media_type = MEDIA_CALIBRATED;
   settings->post_action = ACTION_NONE;
   settings->gap_mm = 3;
   settings->speed = 5;
@@ -159,7 +160,9 @@ load_settings(const char *option_string, filter_settings_t *settings)
 
   value = cupsGetOption("PaperType", option_count, options);
   if (value != NULL) {
-    if (strcasecmp(value, "LabelMark") == 0)
+    if (strcasecmp(value, "LabelGaps") == 0)
+      settings->media_type = MEDIA_GAP;
+    else if (strcasecmp(value, "LabelMark") == 0)
       settings->media_type = MEDIA_BLACK_MARK;
     else if (strcasecmp(value, "Continue") == 0)
       settings->media_type = MEDIA_CONTINUOUS;
@@ -403,17 +406,26 @@ write_page_setup(const cups_page_header2_t *header,
         (double)header->cupsHeight * 25.4 / (double)header->HWResolution[1];
   }
 
-  if (!write_command("SIZE %.1f mm,%.1f mm\r\n", width_mm, height_mm))
-    return false;
+  /*
+   * The default mode deliberately preserves the media geometry and sensor
+   * mode established by the printer's calibration. Sending SIZE/GAP after a
+   * successful calibration can make clone firmware search for a gap at the
+   * wrong pitch and report a paper jam. Explicit tracking choices retain the
+   * traditional per-job geometry commands for installations that need them.
+   */
+  if (settings->media_type != MEDIA_CALIBRATED) {
+    if (!write_command("SIZE %.1f mm,%.1f mm\r\n", width_mm, height_mm))
+      return false;
 
-  if (settings->media_type == MEDIA_BLACK_MARK) {
-    if (!write_command("BLINE %d.0 mm,0.0 mm\r\n", settings->gap_mm))
+    if (settings->media_type == MEDIA_BLACK_MARK) {
+      if (!write_command("BLINE %d.0 mm,0.0 mm\r\n", settings->gap_mm))
+        return false;
+    } else if (settings->media_type == MEDIA_CONTINUOUS) {
+      if (!write_command("GAP 0.0 mm,0.0 mm\r\n"))
+        return false;
+    } else if (!write_command("GAP %d.0 mm,0.0 mm\r\n", settings->gap_mm)) {
       return false;
-  } else if (settings->media_type == MEDIA_CONTINUOUS) {
-    if (!write_command("GAP 0.0 mm,0.0 mm\r\n"))
-      return false;
-  } else if (!write_command("GAP %d.0 mm,0.0 mm\r\n", settings->gap_mm)) {
-    return false;
+    }
   }
 
   if (!write_command("SPEED %d\r\n", settings->speed) ||

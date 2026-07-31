@@ -2,6 +2,8 @@
 
 set -e
 
+setup_command=${OCOM_SETUP_COMMAND:-/usr/sbin/ocom-t4201-setup}
+
 restart_cups()
 {
   if command -v systemctl >/dev/null 2>&1 &&
@@ -17,6 +19,46 @@ restart_cups()
   fi
 }
 
+configure_printer_queues()
+{
+  printer_devices=$(LC_ALL=C lpstat -v 2>/dev/null || true)
+  matching_queues=$(printf '%s\n' "$printer_devices" |
+    awk '
+      $1 == "device" && $2 == "for" && $4 ~ /^usb:\/\// {
+        sub(/:$/, "", $3)
+        lowercase_uri = tolower($4)
+        if (lowercase_uri ~ /t4201/) {
+          print $3 " " $4
+        }
+      }
+    ')
+
+  if [ -z "$matching_queues" ]; then
+    "$setup_command" \
+      --automatic \
+      --media-tracking Calibrated \
+      --no-test
+    return
+  fi
+
+  setup_failed=0
+  while read -r queue uri; do
+    [ -n "$queue" ] || continue
+    if ! "$setup_command" \
+      --automatic \
+      --queue "$queue" \
+      --uri "$uri" \
+      --media-tracking Calibrated \
+      --no-test; then
+      setup_failed=1
+    fi
+  done <<EOF
+$matching_queues
+EOF
+
+  return "$setup_failed"
+}
+
 case "${1:-}" in
   configure)
     if ! restart_cups; then
@@ -25,13 +67,7 @@ case "${1:-}" in
         "Run 'sudo systemctl restart cups' before configuring the printer." >&2
     fi
 
-    setup_options="--automatic"
-    if [ -n "${2:-}" ]; then
-      # Do not consume another label during package upgrades.
-      setup_options="$setup_options --no-test"
-    fi
-
-    if ! /usr/sbin/ocom-t4201-setup $setup_options; then
+    if ! configure_printer_queues; then
       printf '%s\n' \
         "WARNING: The OCOM driver was installed, but automatic USB setup did not complete." \
         "Connect and power on the printer, then run:" \

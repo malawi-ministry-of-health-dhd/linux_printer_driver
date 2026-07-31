@@ -17,7 +17,9 @@ class ZplToTsplTests(unittest.TestCase):
 
         self.assertEqual(result.pages, 1)
         self.assertEqual(result.warnings, [])
-        self.assertIn(b"SIZE 102.0 mm,36.0 mm\r\n", result.data)
+        self.assertNotIn(b"SIZE ", result.data)
+        self.assertNotIn(b"GAP ", result.data)
+        self.assertNotIn(b"BLINE ", result.data)
         self.assertIn(b"BOX 8,8,806,279,3\r\n", result.data)
         self.assertIn(
             b'BARCODE 238,30,"128",130,0,0,3,3,"JOHNDOE"\r\n',
@@ -61,7 +63,7 @@ class ZplToTsplTests(unittest.TestCase):
         )
         result = translate_zpl(source, Settings())
 
-        self.assertIn(b"SIZE 102.0 mm,36.0 mm\r\n", result.data)
+        self.assertNotIn(b"SIZE ", result.data)
         self.assertNotIn(b"SIZE 93.8 mm,56.3 mm\r\n", result.data)
         self.assertIn(
             b'TEXT 10,15,"1",0,3,2,"John Banda - 1969-03-11"\r\n',
@@ -86,9 +88,12 @@ class ZplToTsplTests(unittest.TestCase):
             b"(Qty: 18)^FS^FS^XZ"
         )
 
-        standard = translate_zpl(source, Settings())
+        standard = translate_zpl(
+            source,
+            Settings(media_type="LabelGaps"),
+        )
         smaller_settings = Settings.from_cups_options(
-            "PageSize=Custom.80x30mm"
+            "PageSize=Custom.80x30mm PaperType=LabelGaps"
         )
         smaller = translate_zpl(source, smaller_settings)
 
@@ -172,9 +177,42 @@ class ZplToTsplTests(unittest.TestCase):
         self.assertIn(b"SET RIBBON ON\r\n", result.data)
         self.assertTrue(result.data.endswith(b"PRINT 1,2\r\n"))
 
+    def test_calibrated_mode_preserves_printer_media_geometry(self) -> None:
+        settings = Settings.from_cups_options(
+            "PageSize=OCOM102x36 PaperType=Calibrated GapsHeight=3"
+        )
+        result = translate_zpl(b"^XA^FO0,0^FDOK^FS^XZ", settings)
+
+        self.assertNotIn(b"SIZE ", result.data)
+        self.assertNotIn(b"GAP ", result.data)
+        self.assertNotIn(b"BLINE ", result.data)
+        self.assertIn(b"SPEED 5\r\n", result.data)
+        self.assertTrue(result.data.endswith(b"PRINT 1,1\r\n"))
+
+    def test_explicit_gap_and_continuous_modes_emit_geometry(self) -> None:
+        source = b"^XA^FO0,0^FDOK^FS^XZ"
+        gaps = translate_zpl(
+            source,
+            Settings.from_cups_options(
+                "PageSize=OCOM102x36 PaperType=LabelGaps GapsHeight=3"
+            ),
+        )
+        continuous = translate_zpl(
+            source,
+            Settings.from_cups_options(
+                "PageSize=OCOM102x36 PaperType=Continue"
+            ),
+        )
+
+        self.assertIn(b"SIZE 102.0 mm,36.0 mm\r\n", gaps.data)
+        self.assertIn(b"GAP 3.0 mm,0.0 mm\r\n", gaps.data)
+        self.assertIn(b"SIZE 102.0 mm,36.0 mm\r\n", continuous.data)
+        self.assertIn(b"GAP 0.0 mm,0.0 mm\r\n", continuous.data)
+        self.assertNotIn(b"BLINE ", continuous.data)
+
     def test_custom_cups_media_size_in_millimetres(self) -> None:
         settings = Settings.from_cups_options(
-            "media=Custom.80x30mm,Manual GapsHeight=2"
+            "media=Custom.80x30mm,Manual PaperType=LabelGaps GapsHeight=2"
         )
         result = translate_zpl(
             b"^XA^PW639^LL240^FO0,0^FDOK^FS^XZ",

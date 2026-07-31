@@ -9,8 +9,35 @@ trap 'rm -rf "$temporary_directory"' EXIT HUP INT TERM
 raster_file=$temporary_directory/test.raster
 none_output=$temporary_directory/none.tspl
 tear_output=$temporary_directory/tear.tspl
+calibrated_output=$temporary_directory/calibrated.tspl
+default_output=$temporary_directory/default.tspl
+mark_output=$temporary_directory/mark.tspl
+continuous_output=$temporary_directory/continuous.tspl
 
 "$project_root/tests/generate_test_raster" > "$raster_file"
+
+"$project_root/raster_to_tspl" \
+  1 tester "Default-media test" 1 \
+  "PageSize=OCOM102x36 PostAction=None" \
+  "$raster_file" > "$default_output"
+
+if LC_ALL=C grep -aEq '^(SIZE|GAP|BLINE) ' "$default_output"; then
+  printf 'ERROR: default mode overwrote printer media geometry\n' >&2
+  exit 1
+fi
+
+"$project_root/raster_to_tspl" \
+  1 tester "Calibrated-media test" 1 \
+  "PageSize=OCOM102x36 PaperType=Calibrated PostAction=None" \
+  "$raster_file" > "$calibrated_output"
+
+[ "$(LC_ALL=C grep -aoc '^BITMAP ' "$calibrated_output")" -eq 1 ]
+[ "$(LC_ALL=C grep -aoc '^PRINT 1,1' "$calibrated_output")" -eq 1 ]
+LC_ALL=C grep -aq '^BITMAP 0,0,102,288,0,' "$calibrated_output"
+if LC_ALL=C grep -aEq '^(SIZE|GAP|BLINE) ' "$calibrated_output"; then
+  printf 'ERROR: calibrated mode overwrote printer media geometry\n' >&2
+  exit 1
+fi
 
 "$project_root/raster_to_tspl" \
   1 tester "No-backfeed test" 1 \
@@ -21,6 +48,7 @@ tear_output=$temporary_directory/tear.tspl
 [ "$(LC_ALL=C grep -aoc '^BITMAP ' "$none_output")" -eq 1 ]
 [ "$(LC_ALL=C grep -aoc '^PRINT 1,1' "$none_output")" -eq 1 ]
 LC_ALL=C grep -aq '^SIZE 102.0 mm,36.0 mm' "$none_output"
+LC_ALL=C grep -aq '^GAP 3.0 mm,0.0 mm' "$none_output"
 LC_ALL=C grep -aq '^BITMAP 0,0,102,288,0,' "$none_output"
 LC_ALL=C grep -aq '^SET TEAR OFF' "$none_output"
 if LC_ALL=C grep -aq '^SET TEAR ON' "$none_output"; then
@@ -44,4 +72,28 @@ if LC_ALL=C grep -aq '^SET TEAR OFF' "$tear_output"; then
   exit 1
 fi
 
-printf 'Raster post-action tests passed.\n'
+"$project_root/raster_to_tspl" \
+  1 tester "Black-mark test" 1 \
+  "PageSize=OCOM102x36 PaperType=LabelMark GapsHeight=2 PostAction=None" \
+  "$raster_file" > "$mark_output"
+
+LC_ALL=C grep -aq '^SIZE 102.0 mm,36.0 mm' "$mark_output"
+LC_ALL=C grep -aq '^BLINE 2.0 mm,0.0 mm' "$mark_output"
+if LC_ALL=C grep -aq '^GAP ' "$mark_output"; then
+  printf 'ERROR: black-mark mode also enabled gap tracking\n' >&2
+  exit 1
+fi
+
+"$project_root/raster_to_tspl" \
+  1 tester "Continuous-media test" 1 \
+  "PageSize=OCOM102x36 PaperType=Continue PostAction=None" \
+  "$raster_file" > "$continuous_output"
+
+LC_ALL=C grep -aq '^SIZE 102.0 mm,36.0 mm' "$continuous_output"
+LC_ALL=C grep -aq '^GAP 0.0 mm,0.0 mm' "$continuous_output"
+if LC_ALL=C grep -aq '^BLINE ' "$continuous_output"; then
+  printf 'ERROR: continuous mode enabled black-mark tracking\n' >&2
+  exit 1
+fi
+
+printf 'Raster media and post-action tests passed.\n'

@@ -7,7 +7,7 @@ sample_file=${SAMPLE_FILE:-}
 queue=${QUEUE:-OCOM_Ubuntu_Driver}
 method=${METHOD:-Direct}
 page_size=${PAGE_SIZE:-OCOM102x36}
-paper_type=${PAPER_TYPE:-LabelGaps}
+paper_type=${PAPER_TYPE:-Calibrated}
 gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
@@ -28,6 +28,11 @@ case "$method" in
   Direct) ribbon=OFF ;;
   Transfer) ribbon=ON ;;
   *) fail "METHOD must be Direct or Transfer" ;;
+esac
+
+case "$paper_type" in
+  Calibrated|LabelGaps|LabelMark|Continue) ;;
+  *) fail "PAPER_TYPE must be Calibrated, LabelGaps, LabelMark, or Continue" ;;
 esac
 
 case "$post_action" in
@@ -89,6 +94,11 @@ if [ "$sample_type" = "pdf" ]; then
     -o scaling=100 \
     "$sample_file")
 elif [ "$sample_type" = "tspl" ]; then
+  if [ "$paper_type" != "Calibrated" ] &&
+     [ "$page_size" != "OCOM102x36" ]; then
+    fail "raw TSPL fixed tracking supports only PAGE_SIZE=OCOM102x36; use the PDF, ZPL, or EPL test for other sizes"
+  fi
+
   temporary_directory=$(mktemp -d "${TMPDIR:-/tmp}/ocom-tspl-test.XXXXXX")
   trap 'rm -rf "$temporary_directory"' EXIT HUP INT TERM
   prepared_tspl=$temporary_directory/test.tspl
@@ -98,10 +108,26 @@ elif [ "$sample_type" = "tspl" ]; then
     -v gap="$gap_mm" \
     -v speed="$speed" \
     -v darkness="$darkness" \
+    -v paper_type="$paper_type" \
     -v tear="$tear" \
     -v peel="$peel" \
     -v cutter="$cutter" '
-      /^GAP / { printf "GAP %s.0 mm,0.0 mm\r\n", gap; next }
+      /^SIZE / {
+        if (paper_type != "Calibrated") {
+          sub(/\r$/, ""); printf "%s\r\n", $0
+        }
+        next
+      }
+      /^(GAP|BLINE) / {
+        if (paper_type == "LabelGaps") {
+          printf "GAP %s.0 mm,0.0 mm\r\n", gap
+        } else if (paper_type == "LabelMark") {
+          printf "BLINE %s.0 mm,0.0 mm\r\n", gap
+        } else if (paper_type == "Continue") {
+          printf "GAP 0.0 mm,0.0 mm\r\n"
+        }
+        next
+      }
       /^SPEED / { printf "SPEED %s\r\n", speed; next }
       /^DENSITY / { printf "DENSITY %s\r\n", darkness; next }
       /^SET RIBBON / { printf "SET RIBBON %s\r\n", ribbon; next }

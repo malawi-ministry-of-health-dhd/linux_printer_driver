@@ -14,7 +14,7 @@ QUEUE ?= OCOM_Ubuntu_Driver
 URI ?=
 METHOD ?= Direct
 PAGE_SIZE ?= OCOM102x36
-PAPER_TYPE ?= LabelGaps
+PAPER_TYPE ?= Calibrated
 GAP_MM ?= 3
 SPEED ?= 5
 DARKNESS ?= 8
@@ -22,7 +22,7 @@ POST_ACTION ?= None
 SETUP_TEST ?= zpl
 INPUT ?= tests/OCOM_T4201_test_label.zpl
 OUTPUT ?= /tmp/OCOM_T4201_translated.tspl
-VERSION ?= 1.1.3
+VERSION ?= 1.1.4
 DEB_PLATFORM ?= linux/amd64
 DEB_IMAGE ?= node:20-bullseye
 
@@ -63,6 +63,7 @@ check: raster_to_tspl tests/generate_test_raster pdf-renderer-deps
 	$(NODE) --test tests/test_pdf_renderer.js
 	sh -n scripts/*.sh scripts/ocom-t4201-setup packaging/debian/postinst packaging/debian/postrm
 	./tests/test_auto_setup.sh
+	./tests/test_postinst.sh
 	cupstestppd -q -I filters OCOM_T4201_Linux.ppd
 
 deb: check
@@ -142,7 +143,8 @@ test-pdf:
 	./scripts/print-sample.sh pdf
 
 test-tspl:
-	QUEUE="$(QUEUE)" METHOD="$(METHOD)" GAP_MM="$(GAP_MM)" \
+	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
+	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" \
 	SPEED="$(SPEED)" DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
 	SAMPLE_FILE="$(SAMPLE_TSPL)" \
 	./scripts/print-sample.sh tspl
