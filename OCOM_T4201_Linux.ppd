@@ -1,6 +1,6 @@
 *PPD-Adobe: "4.3"
 *FormatVersion: "4.3"
-*FileVersion: "1.1.4"
+*FileVersion: "1.1.5"
 *LanguageVersion: English
 *LanguageEncoding: ISOLatin1
 *PCFileName: "OCOMT42.PPD"
@@ -193,7 +193,7 @@
 
 *OpenUI *Vertical/Vertical Offset: PickOne
 *OrderDependency: 150 AnySetup *Vertical
-*DefaultVertical: 0mm
+*DefaultVertical: 1mm
 *Vertical -10mm/-10 mm: ""
 *Vertical -5mm/-5 mm: ""
 *Vertical -2mm/-2 mm: ""

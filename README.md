@@ -15,6 +15,7 @@ its target media is configured for:
 - Default speed: 5 inches/second
 - Default darkness: 8
 - Default post-print action: none (no tear-mode backfeed)
+- Default raster alignment: 0 mm horizontal, 1 mm down from the top edge
 
 The 25 mm roll core is a physical media property and needs no CUPS or TSPL
 setting. The PPD also includes the manufacturer's 2 × 4, 2 × 5, 3 × 4, 3 × 6,
@@ -37,7 +38,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.1.4+git42.a1b2c3d`.
+package version such as `1.1.5+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -66,7 +67,7 @@ installation it:
 3. Detects the connected USB label printer and creates
    `OCOM_Ubuntu_Driver`.
 4. Applies direct-thermal, 102 × 36 mm rendering, calibrated media tracking,
-   speed 5, darkness 8, and no-backfeed defaults.
+   a 1 mm top inset, speed 5, darkness 8, and no-backfeed defaults.
 5. Leaves physical test printing disabled until the loaded roll is calibrated.
 
 Build an amd64 Ubuntu package from macOS, Linux, or another Docker host:
@@ -78,7 +79,7 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.1.4_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.1.5_amd64.deb
 ```
 
 Copy it to an Ubuntu 24.04 or newer computer (or Ubuntu 22.04 with Node.js 18+
@@ -86,14 +87,14 @@ already installed), connect and power on the printer, then install it with
 `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.4_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.5_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.4_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.5_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -117,6 +118,9 @@ sudo ocom-t4201-setup --label-size 80x30mm --no-test
 
 # Preserve the media geometry detected by calibration
 sudo ocom-t4201-setup --media-tracking Calibrated --no-test
+
+# Override the default 1 mm top inset
+sudo ocom-t4201-setup --vertical 0mm --no-test
 
 # Opt into tear positioning if the label must stop at the tear bar
 sudo ocom-t4201-setup --post-action TearOff --no-test
@@ -197,8 +201,9 @@ sudo make setup URI='usb://THE_EXACT_URI_FROM_LPINFO'
 
 The setup defaults are a queue named `OCOM_Ubuntu_Driver`, direct thermal
 printing, calibrated media tracking, a 102 × 36 mm PDF canvas, speed 5,
-darkness 8, and coordinate-preserving rendering. The 3 mm gap value is used
-only when fixed gap or black-mark tracking is explicitly selected.
+darkness 8, and a 1 mm downward raster alignment. The 3 mm gap value is used
+only when fixed gap or black-mark tracking is explicitly selected. Horizontal
+and vertical alignment can be overridden with `HORIZONTAL` and `VERTICAL`.
 Settings can be overridden, for example:
 
 ```sh
@@ -476,6 +481,11 @@ In the default calibrated tracking mode, the filter does not emit `SIZE`,
 `GAP`, or `BLINE`; the printer's calibrated transport settings remain active.
 Explicit `LabelGaps`, `LabelMark`, and `Continue` choices emit the corresponding
 TSPL media commands.
+
+The filter reads saved PPD choices as well as per-job options. Horizontal and
+vertical offsets are applied directly to raster pixels inside the unchanged
+label canvas, with white padding and edge clipping. It keeps `REFERENCE 0,0`
+so printer firmware cannot ignore or double-apply the alignment.
 
 The standard CUPS invocation is:
 

@@ -10,6 +10,8 @@ gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
 post_action=${POST_ACTION:-None}
+horizontal=${HORIZONTAL:-0mm}
+vertical=${VERTICAL:-1mm}
 filter_path=${FILTER_PATH:-/usr/lib/cups/filter/raster_to_tspl}
 raster_generator=${RASTER_GENERATOR:-}
 
@@ -55,7 +57,7 @@ tspl_file=$temporary_directory/test.tspl
 "$raster_generator" > "$raster_file"
 "$filter_path" \
   1 "${USER:-tester}" "OCOM driver test" 1 \
-  "PageSize=$page_size MediaMethod=$method PaperType=$paper_type GapsHeight=$gap_mm PrintSpeed=$speed Darkness=$darkness PostAction=$post_action" \
+  "PageSize=$page_size MediaMethod=$method PaperType=$paper_type GapsHeight=$gap_mm PrintSpeed=$speed Darkness=$darkness PostAction=$post_action Horizontal=$horizontal Vertical=$vertical" \
   "$raster_file" > "$tspl_file"
 
 [ -s "$tspl_file" ] || fail "the raster filter produced no TSPL output"

@@ -15,4 +15,7 @@ OCOM_SPEED=5
 OCOM_DARKNESS=8
 # None keeps the next label at the print-head origin without tear-mode backfeed.
 OCOM_POST_ACTION=None
+OCOM_HORIZONTAL=0mm
+# Move raster content 1 mm down from the physical top edge.
+OCOM_VERTICAL=1mm
 OCOM_PRINT_TEST=no
