@@ -9,7 +9,7 @@ its target media is configured for:
 
 - 203 × 203 dpi
 - TSPL2
-- Default media: 4 × 1.57 inches (101.6 × 39.9 mm), full bleed
+- Default media: 102 × 36 mm, full bleed
 - Default label gap: 3 mm
 - Default speed: 5 inches/second
 - Default darkness: 8
@@ -36,7 +36,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.1.1+git42.a1b2c3d`.
+package version such as `1.1.2+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -64,7 +64,7 @@ installation it:
 2. Starts or restarts CUPS.
 3. Detects the connected USB label printer and creates
    `OCOM_Ubuntu_Driver`.
-4. Applies direct-thermal, 101.6 × 39.9 mm, 3 mm gap, speed 5, darkness 8,
+4. Applies direct-thermal, 102 × 36 mm, 3 mm gap, speed 5, darkness 8,
    and no-backfeed defaults.
 5. Submits the included ZPL barcode test label through CUPS.
 
@@ -77,7 +77,7 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.1.1_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.1.2_amd64.deb
 ```
 
 Copy it to an Ubuntu 24.04 or newer computer (or Ubuntu 22.04 with Node.js 18+
@@ -85,14 +85,14 @@ already installed), connect and power on the printer, then install it with
 `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.1_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.2_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.1_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.2_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -175,7 +175,7 @@ and physically print the included ZPL test label:
 sudo make setup METHOD=Direct
 ```
 
-The printed 101.6 × 39.9 mm label contains a Code 128 `JOHNDOE` barcode with
+The printed 102 × 36 mm label contains a Code 128 `JOHNDOE` barcode with
 `JOHN DOE` underneath. To install and configure without consuming a label:
 
 ```sh
@@ -191,7 +191,7 @@ sudo make setup URI='usb://THE_EXACT_URI_FROM_LPINFO'
 ```
 
 The setup defaults are a queue named `OCOM_Ubuntu_Driver`, direct thermal
-printing, 101.6 × 39.9 mm gap labels, a 3 mm gap, speed 5, darkness 8, and
+printing, 102 × 36 mm gap labels, a 3 mm gap, speed 5, darkness 8, and
 top-left, exact-size PDF rendering.
 Settings can be overridden, for example:
 
@@ -206,8 +206,8 @@ millimetres:
 
 ```sh
 # These two commands are equivalent.
-sudo ocom-t4201-setup --label-size 101.6x39.9 --no-test
-sudo ocom-t4201-setup --label-size 101.6x39.9mm --no-test
+sudo ocom-t4201-setup --label-size 102x36 --no-test
+sudo ocom-t4201-setup --label-size 102x36mm --no-test
 ```
 
 Other examples:
@@ -253,27 +253,27 @@ declarations; they cannot change the physical PDF page or printer feed length.
 
 The `PageSize` height is the adhesive label face only. Do not include the gap
 or backing pitch in that height: TSPL receives the face as `SIZE` and the
-inter-label space separately as `GAP`. For a 38.1 mm-high label with a 3 mm
-gap, use:
+inter-label space separately as `GAP`. For the default 102 × 36 mm label with
+a 3 mm gap, use:
 
 ```sh
 sudo lpadmin -p OCOM_Ubuntu_Driver \
-  -o PageSize=w288h108 \
+  -o PageSize=OCOM102x36 \
   -o GapsHeight=3 \
   -o PostAction=None \
   -o copies=1
 ```
 
-For an actual 39.9 mm-high label, keep `PageSize=w288h113`. `PostAction=None`
-keeps the next label origin at the print head; `TearOff` deliberately advances
-the gap to the tear bar and can visibly backtrack before the next job.
+`PostAction=None` keeps the next label origin at the print head; `TearOff`
+deliberately advances the gap to the tear bar and can visibly backtrack before
+the next job.
 
 If the queue settings are correct but the printer still seeks the following
 gap, calibrate the sensor once after loading the roll. Calibration intentionally
 feeds two or three labels:
 
 ```sh
-printf 'SIZE 101.6 mm,38.1 mm\r\nGAP 3 mm,0 mm\r\nGAPDETECT 305,24\r\n' |
+printf 'SIZE 102 mm,36 mm\r\nGAP 3 mm,0 mm\r\nGAPDETECT 288,24\r\n' |
   lp -d OCOM_Ubuntu_Driver -o raw
 ```
 
@@ -297,7 +297,7 @@ Create the queue, replacing the URI with the exact value reported by `lpinfo`:
 sudo lpadmin -p OCOM_Ubuntu_Driver -E \
   -v 'usb://YOUR_LINUX_USB_URI' \
   -P /usr/share/ppd/OCOM_T4201_Linux.ppd
-sudo lpoptions -p OCOM_Ubuntu_Driver -o PageSize=w288h113
+sudo lpoptions -p OCOM_Ubuntu_Driver -o PageSize=OCOM102x36
 sudo cupsenable OCOM_Ubuntu_Driver
 sudo cupsaccept OCOM_Ubuntu_Driver
 ```
@@ -322,7 +322,7 @@ make test-printer
 This physically prints one label. The command verifies that the queue and
 installed filter exist, runs the filter using the configured media, gap, speed,
 and darkness, and waits up to 30 seconds for the raw job to leave the queue. On
-the 101.6 × 39.9 mm label, check that the barcode is complete and `JOHN DOE`
+the 102 × 36 mm label, check that the barcode is complete and `JOHN DOE`
 appears underneath.
 
 Use the same overrides as setup when testing a non-default configuration:
@@ -335,7 +335,7 @@ make test-printer METHOD=Transfer DARKNESS=10 SPEED=4
 
 Four printable samples are included:
 
-- `tests/OCOM_T4201_test_label.pdf` is a true 4 × 1.57 inch PDF that exercises
+- `tests/OCOM_T4201_test_label.pdf` is a true 102 × 36 mm PDF that exercises
   CUPS document rendering, the PPD, and the raster-to-TSPL filter.
 - `tests/OCOM_T4201_test_commands.tspl` is a readable TSPL2 program containing
   the page setup, border, Code 128 barcode for `JOHNDOE`, `JOHN DOE`
@@ -444,7 +444,7 @@ be ignored because they do not affect the generated PDF.
 Print a PDF at its original size (do not select "fit to page"):
 
 ```sh
-lp -d OCOM_Ubuntu_Driver -o PageSize=w288h113 label.pdf
+lp -d OCOM_Ubuntu_Driver -o PageSize=OCOM102x36 label.pdf
 ```
 
 If this is a direct-thermal printer with no ribbon installed, select **Direct

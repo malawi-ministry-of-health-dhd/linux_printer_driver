@@ -106,9 +106,10 @@ jobs:
                 printf "%s\n" "$graph" | grep -q "raster_to_tspl"
 
                 for media_spec in \
-                  "w288h113|39.9|319" \
-                  "w288h108|38.1|304"; do
-                  IFS="|" read -r page_size height_mm height_dots <<< \
+                  "OCOM102x36|102.0|36.0|288" \
+                  "w288h113|101.6|39.9|319" \
+                  "w288h108|101.6|38.1|304"; do
+                  IFS="|" read -r page_size width_mm height_mm height_dots <<< \
                     "$media_spec"
                   output="/tmp/${language}-${page_size}-output.tspl"
                   cupsfilter -e \
@@ -120,7 +121,7 @@ jobs:
                     -o GapsHeight=3 \
                     -o PostAction=None \
                     "$sample" > "$output"
-                  grep -a -q "^SIZE 101.6 mm,${height_mm} mm" "$output"
+                  grep -a -q "^SIZE ${width_mm} mm,${height_mm} mm" "$output"
                   grep -a -q \
                     "^BITMAP 0,0,102,${height_dots},0," "$output"
                   test "$(grep -a -c "^PRINT 1,1" "$output")" -eq 1

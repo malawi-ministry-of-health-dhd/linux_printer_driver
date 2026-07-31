@@ -1,6 +1,6 @@
 {
   "name": "ocom-t4201-pdf-renderer",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "description": "Driver-owned ZPL and EPL to exact-size PDF renderer for the OCOM OCBP-T4201",
   "license": "MIT",

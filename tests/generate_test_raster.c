@@ -1,5 +1,5 @@
 /*
- * Generate a deterministic 4x1.57-inch, 203-dpi, one-bit CUPS raster page.
+ * Generate a deterministic 102x36-mm, 203-dpi, one-bit CUPS raster page.
  *
  * This helper is used only by `make check` and `make test-printer`.
  */
@@ -14,8 +14,8 @@
 #include <unistd.h>
 
 #define TEST_DPI 203U
-#define TEST_WIDTH 812U
-#define TEST_HEIGHT 319U
+#define TEST_WIDTH 815U
+#define TEST_HEIGHT 288U
 #define TEST_BYTES_PER_LINE ((TEST_WIDTH + 7U) / 8U)
 
 typedef struct {
@@ -178,12 +178,12 @@ main(void)
 
   header.HWResolution[0] = TEST_DPI;
   header.HWResolution[1] = TEST_DPI;
-  header.PageSize[0] = 288U;
-  header.PageSize[1] = 113U;
+  header.PageSize[0] = 289U;
+  header.PageSize[1] = 102U;
   header.ImagingBoundingBox[0] = 0U;
   header.ImagingBoundingBox[1] = 0U;
-  header.ImagingBoundingBox[2] = 288U;
-  header.ImagingBoundingBox[3] = 113U;
+  header.ImagingBoundingBox[2] = 289U;
+  header.ImagingBoundingBox[3] = 102U;
   header.NumCopies = 1U;
   header.cupsWidth = TEST_WIDTH;
   header.cupsHeight = TEST_HEIGHT;
@@ -193,7 +193,7 @@ main(void)
   header.cupsColorOrder = CUPS_ORDER_CHUNKED;
   header.cupsColorSpace = CUPS_CSPACE_K;
   snprintf(header.cupsPageSizeName, sizeof(header.cupsPageSizeName),
-           "%s", "w288h113");
+           "%s", "OCOM102x36");
 
   raster = cupsRasterOpen(STDOUT_FILENO, CUPS_RASTER_WRITE);
   if (raster == NULL) {

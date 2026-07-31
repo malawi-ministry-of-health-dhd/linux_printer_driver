@@ -14,12 +14,14 @@ tear_output=$temporary_directory/tear.tspl
 
 "$project_root/raster_to_tspl" \
   1 tester "No-backfeed test" 1 \
-  "PageSize=w288h113 PaperType=LabelGaps GapsHeight=3 PostAction=None" \
+  "PageSize=OCOM102x36 PaperType=LabelGaps GapsHeight=3 PostAction=None" \
   "$raster_file" > "$none_output"
 
 [ "$(LC_ALL=C grep -aoc '^SIZE ' "$none_output")" -eq 1 ]
 [ "$(LC_ALL=C grep -aoc '^BITMAP ' "$none_output")" -eq 1 ]
 [ "$(LC_ALL=C grep -aoc '^PRINT 1,1' "$none_output")" -eq 1 ]
+LC_ALL=C grep -aq '^SIZE 102.0 mm,36.0 mm' "$none_output"
+LC_ALL=C grep -aq '^BITMAP 0,0,102,288,0,' "$none_output"
 LC_ALL=C grep -aq '^SET TEAR OFF' "$none_output"
 if LC_ALL=C grep -aq '^SET TEAR ON' "$none_output"; then
   printf 'ERROR: PostAction=None enabled tear-mode feeding\n' >&2
@@ -28,12 +30,14 @@ fi
 
 "$project_root/raster_to_tspl" \
   1 tester "Tear-off test" 1 \
-  "PageSize=w288h113 PaperType=LabelGaps GapsHeight=3 PostAction=TearOff" \
+  "PageSize=OCOM102x36 PaperType=LabelGaps GapsHeight=3 PostAction=TearOff" \
   "$raster_file" > "$tear_output"
 
 [ "$(LC_ALL=C grep -aoc '^SIZE ' "$tear_output")" -eq 1 ]
 [ "$(LC_ALL=C grep -aoc '^BITMAP ' "$tear_output")" -eq 1 ]
 [ "$(LC_ALL=C grep -aoc '^PRINT 1,1' "$tear_output")" -eq 1 ]
+LC_ALL=C grep -aq '^SIZE 102.0 mm,36.0 mm' "$tear_output"
+LC_ALL=C grep -aq '^BITMAP 0,0,102,288,0,' "$tear_output"
 LC_ALL=C grep -aq '^SET TEAR ON' "$tear_output"
 if LC_ALL=C grep -aq '^SET TEAR OFF' "$tear_output"; then
   printf 'ERROR: TearOff toggled tear mode off before enabling it\n' >&2

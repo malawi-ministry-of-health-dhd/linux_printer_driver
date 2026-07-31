@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /*
- * Generate the repository's 4x1.57-inch PDF test label without third-party
+ * Generate the repository's 102x36-mm PDF test label without third-party
  * dependencies. Usage:
  *
  *   node scripts/generate-test-pdf.js tests/OCOM_T4201_test_label.pdf
@@ -13,6 +13,10 @@ const fs = require("fs");
 const path = require("path");
 
 const outputPath = process.argv[2];
+const pageWidth = 102 * 72 / 25.4;
+const pageHeight = 36 * 72 / 25.4;
+const pageWidthText = pageWidth.toFixed(6);
+const pageHeightText = pageHeight.toFixed(6);
 
 if (!outputPath) {
   process.stderr.write(
@@ -39,7 +43,7 @@ const code128Patterns = [
 ];
 const moduleWidth = 2;
 const totalModules = 112;
-let barcodeX = (288 - totalModules * moduleWidth) / 2;
+let barcodeX = (pageWidth - totalModules * moduleWidth) / 2;
 const barcodeCommands = [];
 
 for (const pattern of code128Patterns) {
@@ -58,10 +62,10 @@ const content = [
   "q",
   "0 G",
   "1 g",
-  "0 0 288 113 re f",
+  `0 0 ${pageWidthText} ${pageHeightText} re f`,
   "0 g",
   "1 w",
-  "4 4 280 105 re S",
+  `4 4 ${(pageWidth - 8).toFixed(6)} ${(pageHeight - 8).toFixed(6)} re S`,
   ...barcodeCommands,
   "BT",
   "/F2 14 Tf",
@@ -77,8 +81,8 @@ const objects = [
   [
     "<< /Type /Page",
     "/Parent 2 0 R",
-    "/MediaBox [0 0 288 113]",
-    "/CropBox [0 0 288 113]",
+    `/MediaBox [0 0 ${pageWidthText} ${pageHeightText}]`,
+    `/CropBox [0 0 ${pageWidthText} ${pageHeightText}]`,
     "/Resources << /Font << /F1 5 0 R /F2 6 0 R >> >>",
     "/Contents 4 0 R",
     ">>",
@@ -88,20 +92,20 @@ const objects = [
   "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
 ];
 
-let pdf = "%PDF-1.4\n% OCOM test label\n";
+let pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
 const offsets = [0];
 
 objects.forEach((object, index) => {
-  offsets.push(Buffer.byteLength(pdf, "ascii"));
+  offsets.push(Buffer.byteLength(pdf, "latin1"));
   pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
 });
 
-const xrefOffset = Buffer.byteLength(pdf, "ascii");
+const xrefOffset = Buffer.byteLength(pdf, "latin1");
 pdf += `xref\n0 ${objects.length + 1}\n`;
-pdf += "0000000000 65535 f \n";
+pdf += "0000000000 65535 f\r\n";
 
 for (let index = 1; index < offsets.length; index += 1) {
-  pdf += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`;
+  pdf += `${String(offsets[index]).padStart(10, "0")} 00000 n\r\n`;
 }
 
 pdf += [
@@ -114,5 +118,5 @@ pdf += [
 ].join("\n");
 
 fs.mkdirSync(path.dirname(path.resolve(outputPath)), { recursive: true });
-fs.writeFileSync(outputPath, Buffer.from(pdf, "ascii"));
+fs.writeFileSync(outputPath, Buffer.from(pdf, "latin1"));
 process.stdout.write(`Generated ${outputPath}\n`);
