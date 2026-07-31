@@ -19,6 +19,8 @@ fi
 : "${OCOM_SPEED:=5}"
 : "${OCOM_DARKNESS:=8}"
 : "${OCOM_POST_ACTION:=None}"
+: "${OCOM_HORIZONTAL:=0mm}"
+: "${OCOM_VERTICAL:=1mm}"
 : "${OCOM_PRINT_TEST:=no}"
 
 ppd_path=${OCOM_PPD_PATH:-/usr/share/ppd/ocom/OCOM_T4201_Linux.ppd}
@@ -41,6 +43,8 @@ Options:
   --direct           Configure direct-thermal printing (default)
   --transfer         Configure thermal-transfer printing
   --post-action MODE Use None, TearOff, PeelOff, or Cut (default: None)
+  --horizontal OFFSET Set horizontal alignment from -10mm to 10mm
+  --vertical OFFSET   Set vertical alignment (default: 1mm)
   --test             Print the included ZPL test label
   --no-test          Configure without printing
   --automatic        Non-interactive package post-install mode
@@ -107,6 +111,16 @@ while [ "$#" -gt 0 ]; do
       OCOM_POST_ACTION=$2
       shift 2
       ;;
+    --horizontal)
+      [ "$#" -ge 2 ] || fail "--horizontal requires a value"
+      OCOM_HORIZONTAL=$2
+      shift 2
+      ;;
+    --vertical)
+      [ "$#" -ge 2 ] || fail "--vertical requires a value"
+      OCOM_VERTICAL=$2
+      shift 2
+      ;;
     --test)
       OCOM_PRINT_TEST=yes
       shift
@@ -170,6 +184,8 @@ if ! QUEUE="$OCOM_QUEUE" \
   SPEED="$OCOM_SPEED" \
   DARKNESS="$OCOM_DARKNESS" \
   POST_ACTION="$OCOM_POST_ACTION" \
+  HORIZONTAL="$OCOM_HORIZONTAL" \
+  VERTICAL="$OCOM_VERTICAL" \
   PPD_PATH="$ppd_path" \
   "$support_dir/configure-printer.sh"; then
   if [ "$automatic" = yes ]; then
@@ -196,6 +212,8 @@ if [ "$OCOM_PRINT_TEST" = yes ]; then
   SPEED="$OCOM_SPEED" \
   DARKNESS="$OCOM_DARKNESS" \
   POST_ACTION="$OCOM_POST_ACTION" \
+  HORIZONTAL="$OCOM_HORIZONTAL" \
+  VERTICAL="$OCOM_VERTICAL" \
   SAMPLE_FILE="$sample_dir/OCOM_T4201_test_label.zpl" \
   "$support_dir/print-sample.sh" zpl
 else

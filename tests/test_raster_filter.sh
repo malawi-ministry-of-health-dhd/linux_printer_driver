@@ -13,6 +13,12 @@ calibrated_output=$temporary_directory/calibrated.tspl
 default_output=$temporary_directory/default.tspl
 mark_output=$temporary_directory/mark.tspl
 continuous_output=$temporary_directory/continuous.tspl
+horizontal_positive_output=$temporary_directory/horizontal-positive.tspl
+horizontal_negative_output=$temporary_directory/horizontal-negative.tspl
+vertical_positive_output=$temporary_directory/vertical-positive.tspl
+vertical_negative_output=$temporary_directory/vertical-negative.tspl
+ppd_default_output=$temporary_directory/ppd-default.tspl
+ppd_override_output=$temporary_directory/ppd-override.tspl
 
 "$project_root/tests/generate_test_raster" > "$raster_file"
 
@@ -28,7 +34,7 @@ fi
 
 "$project_root/raster_to_tspl" \
   1 tester "Calibrated-media test" 1 \
-  "PageSize=OCOM102x36 PaperType=Calibrated PostAction=None" \
+  "PageSize=OCOM102x36 PaperType=Calibrated PostAction=None Horizontal=0mm Vertical=0mm" \
   "$raster_file" > "$calibrated_output"
 
 [ "$(LC_ALL=C grep -aoc '^BITMAP ' "$calibrated_output")" -eq 1 ]
@@ -95,5 +101,66 @@ if LC_ALL=C grep -aq '^BLINE ' "$continuous_output"; then
   printf 'ERROR: continuous mode enabled black-mark tracking\n' >&2
   exit 1
 fi
+
+"$project_root/raster_to_tspl" \
+  1 tester "Horizontal-positive test" 1 \
+  "PageSize=OCOM102x36 PaperType=Calibrated Horizontal=1mm Vertical=0mm" \
+  "$raster_file" > "$horizontal_positive_output"
+
+"$project_root/raster_to_tspl" \
+  1 tester "Horizontal-negative test" 1 \
+  "PageSize=OCOM102x36 PaperType=Calibrated Horizontal=-1mm Vertical=0mm" \
+  "$raster_file" > "$horizontal_negative_output"
+
+"$project_root/raster_to_tspl" \
+  1 tester "Vertical-positive test" 1 \
+  "PageSize=OCOM102x36 PaperType=Calibrated Horizontal=0mm Vertical=1mm" \
+  "$raster_file" > "$vertical_positive_output"
+
+"$project_root/raster_to_tspl" \
+  1 tester "Vertical-negative test" 1 \
+  "PageSize=OCOM102x36 PaperType=Calibrated Horizontal=0mm Vertical=-1mm" \
+  "$raster_file" > "$vertical_negative_output"
+
+PPD="$project_root/OCOM_T4201_Linux.ppd" \
+  "$project_root/raster_to_tspl" \
+  1 tester "PPD-default test" 1 \
+  "PageSize=OCOM102x36" \
+  "$raster_file" > "$ppd_default_output"
+
+PPD="$project_root/OCOM_T4201_Linux.ppd" \
+  "$project_root/raster_to_tspl" \
+  1 tester "PPD-override test" 1 \
+  "PageSize=OCOM102x36 Vertical=0mm" \
+  "$raster_file" > "$ppd_override_output"
+
+LC_ALL=C grep -aq '^SET RIBBON OFF' "$ppd_default_output"
+if LC_ALL=C grep -aEq '^(SIZE|GAP|BLINE) ' "$ppd_default_output"; then
+  printf 'ERROR: PPD calibrated default emitted fixed media geometry\n' >&2
+  exit 1
+fi
+
+for shifted_output in \
+  "$horizontal_positive_output" \
+  "$horizontal_negative_output" \
+  "$vertical_positive_output" \
+  "$vertical_negative_output" \
+  "$ppd_default_output" \
+  "$ppd_override_output"; do
+  [ "$(LC_ALL=C grep -aoc '^REFERENCE 0,0' "$shifted_output")" -eq 1 ]
+  if LC_ALL=C grep -aEq '^REFERENCE (-?[1-9]|0,-?[1-9])' "$shifted_output"; then
+    printf 'ERROR: bitmap offset was also applied through REFERENCE\n' >&2
+    exit 1
+  fi
+done
+
+python3 "$project_root/tests/assert_raster_offsets.py" \
+  "$calibrated_output" \
+  "$horizontal_positive_output" \
+  "$horizontal_negative_output" \
+  "$vertical_positive_output" \
+  "$vertical_negative_output" \
+  "$ppd_default_output" \
+  "$ppd_override_output"
 
 printf 'Raster media and post-action tests passed.\n'

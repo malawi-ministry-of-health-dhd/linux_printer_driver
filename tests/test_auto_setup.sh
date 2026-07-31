@@ -37,6 +37,8 @@ grep -Fq 'OCOM_T4201_test_label.zpl>' "$mock_log"
 grep -Fq '<-o> <PageSize=OCOM102x36>' "$mock_log"
 grep -Fq '<-o> <PaperType=Calibrated>' "$mock_log"
 grep -Fq '<-o> <PostAction=None>' "$mock_log"
+grep -Fq '<-o> <Horizontal=0mm>' "$mock_log"
+grep -Fq '<-o> <Vertical=1mm>' "$mock_log"
 grep -Fq '<-o> <copies=1>' "$mock_log"
 
 : > "$mock_log"
@@ -62,10 +64,11 @@ OCOM_SAMPLE_DIR="$project_root/tests" \
 OCOM_PPD_PATH="$project_root/OCOM_T4201_Linux.ppd" \
 "$project_root/scripts/ocom-t4201-setup" \
   --automatic --no-test --label-size 80x30mm \
-  --media-tracking LabelGaps
+  --media-tracking LabelGaps --vertical 2mm
 
 grep -Fq '<-o> <PageSize=Custom.80x30mm>' "$mock_log"
 grep -Fq '<-o> <PaperType=LabelGaps>' "$mock_log"
+grep -Fq '<-o> <Vertical=2mm>' "$mock_log"
 grep -Fq '<-o> <PostAction=None>' "$mock_log"
 
 if PATH="$mock_bin:/usr/bin:/bin" \

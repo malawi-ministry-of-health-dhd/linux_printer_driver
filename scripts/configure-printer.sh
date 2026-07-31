@@ -11,6 +11,8 @@ gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
 post_action=${POST_ACTION:-None}
+horizontal=${HORIZONTAL:-0mm}
+vertical=${VERTICAL:-1mm}
 ppd_path=${PPD_PATH:-}
 
 fail()
@@ -43,6 +45,16 @@ esac
 case "$post_action" in
   None|TearOff|PeelOff|Cut) ;;
   *) fail "POST_ACTION must be None, TearOff, PeelOff, or Cut" ;;
+esac
+
+case "$horizontal" in
+  -10mm|-5mm|-2mm|-1mm|0mm|1mm|2mm|5mm|10mm) ;;
+  *) fail "HORIZONTAL must be a supported offset from -10mm to 10mm" ;;
+esac
+
+case "$vertical" in
+  -10mm|-5mm|-2mm|-1mm|0mm|1mm|2mm|5mm|10mm) ;;
+  *) fail "VERTICAL must be a supported offset from -10mm to 10mm" ;;
 esac
 
 is_positive_number()
@@ -145,6 +157,8 @@ lpadmin -p "$queue" \
   -o "PrintSpeed=$speed" \
   -o "Darkness=$darkness" \
   -o "PostAction=$post_action" \
+  -o "Horizontal=$horizontal" \
+  -o "Vertical=$vertical" \
   -o copies=1
 
 cupsenable "$queue"

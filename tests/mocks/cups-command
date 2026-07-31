@@ -30,7 +30,7 @@ case "$command_name" in
     case "$command_name" in
       lpoptions)
         printf '%s\n' \
-          'PageSize=OCOM102x36 MediaMethod=Direct PaperType=Calibrated'
+          'PageSize=OCOM102x36 MediaMethod=Direct PaperType=Calibrated Horizontal=0mm Vertical=1mm'
         ;;
       lp)
         printf 'request id is OCOM_Ubuntu_Driver-1 (1 file(s))\n'

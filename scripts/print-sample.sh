@@ -12,6 +12,8 @@ gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
 post_action=${POST_ACTION:-None}
+horizontal=${HORIZONTAL:-0mm}
+vertical=${VERTICAL:-1mm}
 
 fail()
 {
@@ -90,6 +92,8 @@ if [ "$sample_type" = "pdf" ]; then
     -o "PrintSpeed=$speed" \
     -o "Darkness=$darkness" \
     -o "PostAction=$post_action" \
+    -o "Horizontal=$horizontal" \
+    -o "Vertical=$vertical" \
     -o fit-to-page=false \
     -o scaling=100 \
     "$sample_file")
@@ -163,6 +167,8 @@ else
     -o "PrintSpeed=$speed" \
     -o "Darkness=$darkness" \
     -o "PostAction=$post_action" \
+    -o "Horizontal=$horizontal" \
+    -o "Vertical=$vertical" \
     "$sample_file")
 fi
 

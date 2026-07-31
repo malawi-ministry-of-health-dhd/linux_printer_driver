@@ -12,6 +12,7 @@
  */
 
 #include <cups/cups.h>
+#include <cups/ppd.h>
 #include <cups/raster.h>
 
 #include <errno.h>
@@ -136,12 +137,29 @@ parse_bounded_integer(const char *value, int minimum, int maximum, int *result)
   return true;
 }
 
+static const char *
+setting_value(const char *name, int option_count, cups_option_t *options,
+              ppd_file_t *ppd)
+{
+  const char *value = cupsGetOption(name, option_count, options);
+
+  if (value == NULL && ppd != NULL) {
+    ppd_choice_t *choice = ppdFindMarkedChoice(ppd, name);
+    if (choice != NULL)
+      value = choice->choice;
+  }
+
+  return value;
+}
+
 static void
 load_settings(const char *option_string, filter_settings_t *settings)
 {
   cups_option_t *options = NULL;
+  ppd_file_t *ppd = NULL;
   int option_count = 0;
   const char *value;
+  const char *ppd_path;
   int parsed;
 
   settings->media_type = MEDIA_CALIBRATED;
@@ -149,16 +167,24 @@ load_settings(const char *option_string, filter_settings_t *settings)
   settings->gap_mm = 3;
   settings->speed = 5;
   settings->darkness = 8;
-  settings->ribbon = 1;
+  settings->ribbon = 0;
   settings->x_offset_mm = 0;
-  settings->y_offset_mm = 0;
+  settings->y_offset_mm = 1;
 
-  if (option_string == NULL || *option_string == '\0')
-    return;
+  if (option_string != NULL && *option_string != '\0')
+    option_count = cupsParseOptions(option_string, 0, &options);
 
-  option_count = cupsParseOptions(option_string, 0, &options);
+  ppd_path = getenv("PPD");
+  if (ppd_path != NULL && *ppd_path != '\0') {
+    ppd = ppdOpenFile(ppd_path);
+    if (ppd != NULL)
+      ppdMarkDefaults(ppd);
+    else
+      log_message("WARNING", "Unable to read queue PPD defaults from %s",
+                  ppd_path);
+  }
 
-  value = cupsGetOption("PaperType", option_count, options);
+  value = setting_value("PaperType", option_count, options, ppd);
   if (value != NULL) {
     if (strcasecmp(value, "LabelGaps") == 0)
       settings->media_type = MEDIA_GAP;
@@ -168,23 +194,23 @@ load_settings(const char *option_string, filter_settings_t *settings)
       settings->media_type = MEDIA_CONTINUOUS;
   }
 
-  value = cupsGetOption("GapsHeight", option_count, options);
+  value = setting_value("GapsHeight", option_count, options, ppd);
   if (parse_bounded_integer(value, 0, 10, &parsed))
     settings->gap_mm = parsed;
 
-  value = cupsGetOption("PrintSpeed", option_count, options);
+  value = setting_value("PrintSpeed", option_count, options, ppd);
   if (parse_bounded_integer(value, 2, 6, &parsed))
     settings->speed = parsed;
 
-  value = cupsGetOption("Darkness", option_count, options);
+  value = setting_value("Darkness", option_count, options, ppd);
   if (parse_bounded_integer(value, 0, 15, &parsed))
     settings->darkness = parsed;
 
-  value = cupsGetOption("MediaMethod", option_count, options);
-  if (value != NULL && strcasecmp(value, "Direct") == 0)
-    settings->ribbon = 0;
+  value = setting_value("MediaMethod", option_count, options, ppd);
+  if (value != NULL && strcasecmp(value, "Transfer") == 0)
+    settings->ribbon = 1;
 
-  value = cupsGetOption("PostAction", option_count, options);
+  value = setting_value("PostAction", option_count, options, ppd);
   if (value != NULL) {
     if (strcasecmp(value, "None") == 0)
       settings->post_action = ACTION_NONE;
@@ -196,14 +222,16 @@ load_settings(const char *option_string, filter_settings_t *settings)
       settings->post_action = ACTION_CUT;
   }
 
-  value = cupsGetOption("Horizontal", option_count, options);
+  value = setting_value("Horizontal", option_count, options, ppd);
   if (parse_bounded_integer(value, -10, 10, &parsed))
     settings->x_offset_mm = parsed;
 
-  value = cupsGetOption("Vertical", option_count, options);
+  value = setting_value("Vertical", option_count, options, ppd);
   if (parse_bounded_integer(value, -10, 10, &parsed))
     settings->y_offset_mm = parsed;
 
+  if (ppd != NULL)
+    ppdClose(ppd);
   cupsFreeOptions(option_count, options);
 }
 
@@ -300,7 +328,8 @@ byte_pixel_is_black(const unsigned char *pixel, unsigned int components,
 
 static bool
 convert_line(const cups_page_header2_t *header, const unsigned char *source,
-             unsigned char *destination, size_t destination_size)
+             unsigned char *destination, size_t destination_size,
+             int x_offset_dots)
 {
   unsigned int x;
 
@@ -313,8 +342,14 @@ convert_line(const cups_page_header2_t *header, const unsigned char *source,
 
   if (header->cupsBitsPerColor == 1U && header->cupsBitsPerPixel == 1U) {
     for (x = 0; x < header->cupsWidth; ++x) {
-      if (packed_pixel_is_black(source, x, header->cupsColorSpace))
-        destination[x / 8U] &= (unsigned char)~(0x80U >> (x % 8U));
+      int64_t shifted_x = (int64_t)x + x_offset_dots;
+
+      if (shifted_x >= 0 && shifted_x < header->cupsWidth &&
+          packed_pixel_is_black(source, x, header->cupsColorSpace)) {
+        unsigned int output_x = (unsigned int)shifted_x;
+        destination[output_x / 8U] &=
+            (unsigned char)~(0x80U >> (output_x % 8U));
+      }
     }
     return true;
   }
@@ -326,8 +361,14 @@ convert_line(const cups_page_header2_t *header, const unsigned char *source,
 
     for (x = 0; x < header->cupsWidth; ++x) {
       const unsigned char *pixel = source + ((size_t)x * components);
-      if (byte_pixel_is_black(pixel, components, header->cupsColorSpace))
-        destination[x / 8U] &= (unsigned char)~(0x80U >> (x % 8U));
+      int64_t shifted_x = (int64_t)x + x_offset_dots;
+
+      if (shifted_x >= 0 && shifted_x < header->cupsWidth &&
+          byte_pixel_is_black(pixel, components, header->cupsColorSpace)) {
+        unsigned int output_x = (unsigned int)shifted_x;
+        destination[output_x / 8U] &=
+            (unsigned char)~(0x80U >> (output_x % 8U));
+      }
     }
     return true;
   }
@@ -338,6 +379,14 @@ convert_line(const cups_page_header2_t *header, const unsigned char *source,
               header->cupsBitsPerColor, header->cupsBitsPerPixel,
               (int)header->cupsColorSpace);
   return false;
+}
+
+static int
+millimetres_to_dots(int millimetres, unsigned int resolution)
+{
+  double dots = (double)millimetres * resolution / 25.4;
+
+  return (int)(dots < 0.0 ? dots - 0.5 : dots + 0.5);
 }
 
 static bool
@@ -386,10 +435,6 @@ write_page_setup(const cups_page_header2_t *header,
 {
   double width_mm;
   double height_mm;
-  int x_dots =
-      (int)((double)settings->x_offset_mm * header->HWResolution[0] / 25.4);
-  int y_dots =
-      (int)((double)settings->y_offset_mm * header->HWResolution[1] / 25.4);
 
   /*
    * PageSize is expressed in PostScript points and preserves exact requested
@@ -432,7 +477,7 @@ write_page_setup(const cups_page_header2_t *header,
       !write_command("DENSITY %d\r\n", settings->darkness) ||
       !write_command("SET RIBBON %s\r\n", settings->ribbon ? "ON" : "OFF") ||
       !write_command("DIRECTION 0,0\r\n") ||
-      !write_command("REFERENCE %d,%d\r\n", x_dots, y_dots) ||
+      !write_command("REFERENCE 0,0\r\n") ||
       !write_command("OFFSET 0.0 mm\r\n")) {
     return false;
   }
@@ -495,8 +540,13 @@ process_page(cups_raster_t *raster, const cups_page_header2_t *header,
   unsigned char *bitmap_line = NULL;
   size_t bitmap_line_size = ((size_t)header->cupsWidth + 7U) / 8U;
   unsigned int y;
+  unsigned int output_rows = 0U;
   bool success = false;
   int copies = page_copies(header, requested_copies);
+  int x_offset_dots =
+      millimetres_to_dots(settings->x_offset_mm, header->HWResolution[0]);
+  int y_offset_dots =
+      millimetres_to_dots(settings->y_offset_mm, header->HWResolution[1]);
 
   source_line = (unsigned char *)malloc(header->cupsBytesPerLine);
   bitmap_line = (unsigned char *)malloc(bitmap_line_size);
@@ -506,10 +556,10 @@ process_page(cups_raster_t *raster, const cups_page_header2_t *header,
   }
 
   fprintf(stderr, "PAGE: %u %d\n", page_number, copies);
-  log_message("DEBUG", "Page %u: %ux%u dots, %ux%u dpi, %zu bitmap bytes/line",
+  log_message("DEBUG", "Page %u: %ux%u dots, %ux%u dpi, %zu bitmap bytes/line, offset %d,%d dots",
               page_number, header->cupsWidth, header->cupsHeight,
               header->HWResolution[0], header->HWResolution[1],
-              bitmap_line_size);
+              bitmap_line_size, x_offset_dots, y_offset_dots);
 
   if (!write_page_setup(header, settings) ||
       !write_command("BITMAP 0,0,%zu,%u,0,", bitmap_line_size,
@@ -517,7 +567,16 @@ process_page(cups_raster_t *raster, const cups_page_header2_t *header,
     goto cleanup;
   }
 
+  memset(bitmap_line, 0xff, bitmap_line_size);
+  while (y_offset_dots > 0 && output_rows < header->cupsHeight &&
+         output_rows < (unsigned int)y_offset_dots && !cancelled) {
+    if (!write_bytes(bitmap_line, bitmap_line_size))
+      goto cleanup;
+    ++output_rows;
+  }
+
   for (y = 0; y < header->cupsHeight && !cancelled; ++y) {
+    int64_t shifted_y = (int64_t)y + y_offset_dots;
     unsigned int bytes_read =
         cupsRasterReadPixels(raster, source_line, header->cupsBytesPerLine);
 
@@ -529,14 +588,26 @@ process_page(cups_raster_t *raster, const cups_page_header2_t *header,
       goto cleanup;
     }
 
-    if (!convert_line(header, source_line, bitmap_line, bitmap_line_size) ||
+    if (shifted_y < 0 || shifted_y >= header->cupsHeight)
+      continue;
+
+    if (!convert_line(header, source_line, bitmap_line, bitmap_line_size,
+                      x_offset_dots) ||
         !write_bytes(bitmap_line, bitmap_line_size)) {
       goto cleanup;
     }
+    ++output_rows;
   }
 
   if (cancelled)
     goto cleanup;
+
+  memset(bitmap_line, 0xff, bitmap_line_size);
+  while (output_rows < header->cupsHeight) {
+    if (!write_bytes(bitmap_line, bitmap_line_size))
+      goto cleanup;
+    ++output_rows;
+  }
 
   if (!write_command("\r\nPRINT 1,%d\r\n", copies))
     goto cleanup;

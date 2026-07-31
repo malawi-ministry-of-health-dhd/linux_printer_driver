@@ -19,10 +19,12 @@ GAP_MM ?= 3
 SPEED ?= 5
 DARKNESS ?= 8
 POST_ACTION ?= None
+HORIZONTAL ?= 0mm
+VERTICAL ?= 1mm
 SETUP_TEST ?= zpl
 INPUT ?= tests/OCOM_T4201_test_label.zpl
 OUTPUT ?= /tmp/OCOM_T4201_translated.tspl
-VERSION ?= 1.1.4
+VERSION ?= 1.1.5
 DEB_PLATFORM ?= linux/amd64
 DEB_IMAGE ?= node:20-bullseye
 
@@ -109,6 +111,7 @@ configure:
 	QUEUE="$(QUEUE)" URI="$(URI)" METHOD="$(METHOD)" \
 	PAGE_SIZE="$(PAGE_SIZE)" PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" \
 	SPEED="$(SPEED)" DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	HORIZONTAL="$(HORIZONTAL)" VERTICAL="$(VERTICAL)" \
 	PPD_PATH="$(PPD_PATH)" \
 	./scripts/configure-printer.sh
 
@@ -129,6 +132,7 @@ test-printer: tests/generate_test_raster
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
 	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	HORIZONTAL="$(HORIZONTAL)" VERTICAL="$(VERTICAL)" \
 	FILTER_PATH="$(FILTER_DIR)/raster_to_tspl" \
 	RASTER_GENERATOR="$(TEST_RASTER_GENERATOR)" ./scripts/test-printer.sh
 
@@ -139,6 +143,7 @@ test-pdf:
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
 	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	HORIZONTAL="$(HORIZONTAL)" VERTICAL="$(VERTICAL)" \
 	SAMPLE_FILE="$(SAMPLE_PDF)" \
 	./scripts/print-sample.sh pdf
 
@@ -153,6 +158,7 @@ test-zpl:
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
 	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	HORIZONTAL="$(HORIZONTAL)" VERTICAL="$(VERTICAL)" \
 	SAMPLE_FILE="$(SAMPLE_ZPL)" \
 	./scripts/print-sample.sh zpl
 
@@ -160,6 +166,7 @@ test-epl:
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
 	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
+	HORIZONTAL="$(HORIZONTAL)" VERTICAL="$(VERTICAL)" \
 	SAMPLE_FILE="$(SAMPLE_EPL)" \
 	./scripts/print-sample.sh epl
 
@@ -184,7 +191,7 @@ help:
 	@echo "make sample-pdf              Regenerate the sample PDF using Node.js"
 	@echo "sudo make configure URI=...  Configure using an explicit USB URI"
 	@echo
-	@echo "Overrides: QUEUE, URI, METHOD, PAGE_SIZE, PAPER_TYPE, GAP_MM, SPEED, DARKNESS, POST_ACTION, SETUP_TEST"
+	@echo "Overrides: QUEUE, URI, METHOD, PAGE_SIZE, PAPER_TYPE, GAP_MM, SPEED, DARKNESS, POST_ACTION, HORIZONTAL, VERTICAL, SETUP_TEST"
 
 clean:
 	rm -f raster_to_tspl tests/generate_test_raster
