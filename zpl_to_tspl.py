@@ -41,6 +41,7 @@ CUSTOM_PAGE_SIZE_PATTERN = re.compile(
 )
 
 PAGE_SIZES = {
+    "ocom102x36": (102.0, 36.0, 815, 288),
     "w288h113": (101.6, 39.9, 812, 319),
     "w288h108": (101.6, 38.1, 812, 305),
     "w144h288": (50.8, 101.6, 406, 812),
@@ -295,7 +296,7 @@ def _page_size_option(options: dict[str, str]) -> str:
             "custom."
         ):
             return candidate
-    return "w288h113"
+    return "OCOM102x36"
 
 
 def _format_mm(value: float) -> str:
@@ -306,10 +307,10 @@ def _format_mm(value: float) -> str:
 
 @dataclasses.dataclass
 class Settings:
-    width_mm: float = 101.6
-    height_mm: float = 39.9
-    width_dots: int = 812
-    height_dots: int = 319
+    width_mm: float = 102.0
+    height_mm: float = 36.0
+    width_dots: int = 815
+    height_dots: int = 288
     dpi: int = DEFAULT_DPI
     gap_mm: int = 3
     speed: int = 5

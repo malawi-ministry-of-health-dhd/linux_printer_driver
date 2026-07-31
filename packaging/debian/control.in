@@ -9,5 +9,5 @@ Depends: cups, cups-client, cups-filters, ghostscript, nodejs (>= 18.0.0), pytho
 Description: CUPS driver and ZPL/EPL PDF renderer for the OCOM OCBP-T4201
  Provides a 203 dpi CUPS raster-to-TSPL2 filter, PPD, host-side
  ZPL/EPL-to-PDF renderer, exact configured-media clipping, named and custom
- label sizes, 101.6 x 39.9 mm defaults, automatic USB queue configuration,
+ label sizes, 102 x 36 mm defaults, automatic USB queue configuration,
  and ZPL and EPL test labels.

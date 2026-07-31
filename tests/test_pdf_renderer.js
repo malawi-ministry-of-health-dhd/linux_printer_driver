@@ -38,9 +38,12 @@ function assertExactOneLabelPdf(pdf) {
   assert.equal(pdf.subarray(0, 5).toString('ascii'), '%PDF-');
   assert.equal((text.match(/\/Type \/Page\b/g) || []).length, 1);
   for (const box of ['MediaBox', 'CropBox', 'TrimBox', 'BleedBox', 'ArtBox']) {
-    assert.match(text, new RegExp(`/${box} \\[0 0 288 113\\]`));
+    assert.match(
+      text,
+      new RegExp(`/${box} \\[0 0 289\\.133858 102\\.047244\\]`),
+    );
   }
-  assert.match(text, /0 0 288 113 re\s+W n/);
+  assert.match(text, /0 0 289\.133858 102\.047244 re\s+W n/);
 }
 
 function pdfPageCount(pdf) {
@@ -48,11 +51,31 @@ function pdfPageCount(pdf) {
 }
 
 test('parses the configured CUPS media instead of the EPL or ZPL canvas', () => {
+  assert.equal(pageSizeFromOptions(''), 'OCOM102x36');
   assert.equal(
     pageSizeFromOptions(
-      'copies=1 PageSize=w288h113 PaperType=LabelGaps GapsHeight=3',
+      'copies=1 PageSize=OCOM102x36 PaperType=LabelGaps GapsHeight=3',
     ),
-    'w288h113',
+    'OCOM102x36',
+  );
+  assert.deepEqual(mediaFromPageSize('OCOM102x36'), {
+    pageSize: 'OCOM102x36',
+    widthMm: 102,
+    heightMm: 36,
+    widthDots: 815,
+    heightDots: 288,
+    dpi: 203,
+  });
+  assert.deepEqual(
+    mediaFromPageSize('Custom.102x36mm'),
+    {
+      pageSize: 'Custom.102x36mm',
+      widthMm: 102,
+      heightMm: 36,
+      widthDots: 815,
+      heightDots: 288,
+      dpi: 203,
+    },
   );
   assert.deepEqual(mediaFromPageSize('w288h113'), {
     pageSize: 'w288h113',
@@ -97,7 +120,7 @@ test('expands embedded language copies into real PDF label pages', async () => {
   assert.equal((epl.match(/^N$/gm) || []).length, 6);
   assert.doesNotMatch(epl, /^P2,3$/m);
 
-  const media = mediaFromPageSize('w288h113');
+  const media = mediaFromPageSize('OCOM102x36');
   const renderedZpl = await renderZplToPdf(zpl, media);
   const renderedEpl = await renderEplToPdf(epl, media);
   const directEpl = await renderEplToPdf(
@@ -153,7 +176,7 @@ test('caps a CUPS command stream while reading stdin and keeps stdout empty', ()
       'test-user',
       'Oversized OCOM test',
       '1',
-      'PageSize=w288h113',
+      'PageSize=OCOM102x36',
     ],
     {
       env: {
@@ -201,7 +224,7 @@ test('PDF-to-raster adapter supports cups-filters 1.x and 2.x via stdin', () => 
           'test-user',
           'OCOM adapter test',
           '1',
-          'PageSize=w288h113',
+          'PageSize=OCOM102x36',
           '/tmp/original-command-stream.zpl',
         ],
         {
@@ -228,7 +251,7 @@ test('PDF-to-raster adapter supports cups-filters 1.x and 2.x via stdin', () => 
 });
 
 test('renders both command languages as one exact-size, top-left PDF label', async () => {
-  const media = mediaFromPageSize('w288h113');
+  const media = mediaFromPageSize('OCOM102x36');
   const epl = await renderEplToPdf(eplSample, media);
   const zpl = await renderZplToPdf(zplSample, media);
 
@@ -243,7 +266,7 @@ test('renders both command languages as one exact-size, top-left PDF label', asy
 });
 
 test('rejects ZPL formats that cannot put ink on the configured label', async () => {
-  const media = mediaFromPageSize('w288h113');
+  const media = mediaFromPageSize('OCOM102x36');
   const nonPrintingFormats = [
     '^XA^FO0,0^GFA^XZ',
     '^XA^ZZunsupported^XZ',
@@ -260,7 +283,7 @@ test('rejects ZPL formats that cannot put ink on the configured label', async ()
 });
 
 test('rejects EPL formats that cannot put ink on the configured label', async () => {
-  const media = mediaFromPageSize('w288h113');
+  const media = mediaFromPageSize('OCOM102x36');
   const nonPrintingFormats = [
     'N\nA1,1\nP1\n',
     'N\nB0,0,0,ZZ,2,2,20,N,"ABC"\nP1\n',
@@ -289,7 +312,7 @@ test('CUPS filter invocation writes only PDF bytes to stdout', () => {
         'test-user',
         'OCOM test',
         '1',
-        'PageSize=w288h113 PaperType=LabelGaps GapsHeight=3',
+        'PageSize=OCOM102x36 PaperType=LabelGaps GapsHeight=3',
         path.join(__dirname, sample),
       ],
       {

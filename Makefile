@@ -13,7 +13,7 @@ LDLIBS += $(shell $(CUPS_CONFIG) --libs) -lcupsimage
 QUEUE ?= OCOM_Ubuntu_Driver
 URI ?=
 METHOD ?= Direct
-PAGE_SIZE ?= w288h113
+PAGE_SIZE ?= OCOM102x36
 PAPER_TYPE ?= LabelGaps
 GAP_MM ?= 3
 SPEED ?= 5
@@ -22,7 +22,7 @@ POST_ACTION ?= None
 SETUP_TEST ?= zpl
 INPUT ?= tests/OCOM_T4201_test_label.zpl
 OUTPUT ?= /tmp/OCOM_T4201_translated.tspl
-VERSION ?= 1.1.1
+VERSION ?= 1.1.2
 DEB_PLATFORM ?= linux/amd64
 DEB_IMAGE ?= node:20-bullseye
 

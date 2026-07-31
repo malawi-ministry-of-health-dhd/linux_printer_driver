@@ -7,13 +7,13 @@ const path = require('node:path');
 const { renderZplToPdf } = require('./zpl-to-pdf');
 const { eplPrintQuantity, renderEplToPdf } = require('./epl-to-pdf');
 
-const DEFAULT_PAGE_SIZE = 'w288h113';
+const DEFAULT_PAGE_SIZE = 'OCOM102x36';
 const DEFAULT_MEDIA = Object.freeze({
   pageSize: DEFAULT_PAGE_SIZE,
-  widthMm: 101.6,
-  heightMm: 113 * 25.4 / 72,
-  widthDots: 812,
-  heightDots: 319,
+  widthMm: 102,
+  heightMm: 36,
+  widthDots: 815,
+  heightDots: 288,
   dpi: 203,
 });
 const MAX_EXPANDED_LABELS = 999;
@@ -80,7 +80,15 @@ function mediaFromPageSize(pageSize) {
   }
 
   const named = {
-    w288h113: DEFAULT_MEDIA,
+    ocom102x36: DEFAULT_MEDIA,
+    w288h113: {
+      pageSize: 'w288h113',
+      widthMm: 101.6,
+      heightMm: 113 * 25.4 / 72,
+      widthDots: 812,
+      heightDots: 319,
+      dpi: 203,
+    },
     w288h108: {
       pageSize: 'w288h108',
       widthMm: 101.6,
