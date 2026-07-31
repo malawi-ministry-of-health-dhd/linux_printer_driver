@@ -5,7 +5,7 @@ set -eu
 queue=${QUEUE:-OCOM_Ubuntu_Driver}
 method=${METHOD:-Direct}
 page_size=${PAGE_SIZE:-OCOM102x36}
-paper_type=${PAPER_TYPE:-LabelGaps}
+paper_type=${PAPER_TYPE:-Calibrated}
 gap_mm=${GAP_MM:-3}
 speed=${SPEED:-5}
 darkness=${DARKNESS:-8}
@@ -18,6 +18,11 @@ fail()
   printf 'ERROR: %s\n' "$*" >&2
   exit 1
 }
+
+case "$paper_type" in
+  Calibrated|LabelGaps|LabelMark|Continue) ;;
+  *) fail "PAPER_TYPE must be Calibrated, LabelGaps, LabelMark, or Continue" ;;
+esac
 
 for command_name in lp lpoptions lpstat; do
   command -v "$command_name" >/dev/null 2>&1 ||

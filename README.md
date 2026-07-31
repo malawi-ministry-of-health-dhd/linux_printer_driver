@@ -9,8 +9,9 @@ its target media is configured for:
 
 - 203 × 203 dpi
 - TSPL2
-- Default media: 102 × 36 mm, full bleed
-- Default label gap: 3 mm
+- Default PDF/bitmap canvas: 102 × 36 mm, full bleed
+- Default media tracking: preserve the printer's calibration
+- Explicit gap/mark height default: 3 mm
 - Default speed: 5 inches/second
 - Default darkness: 8
 - Default post-print action: none (no tear-mode backfeed)
@@ -36,7 +37,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.1.3+git42.a1b2c3d`.
+package version such as `1.1.4+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -64,9 +65,9 @@ installation it:
 2. Starts or restarts CUPS.
 3. Detects the connected USB label printer and creates
    `OCOM_Ubuntu_Driver`.
-4. Applies direct-thermal, 102 × 36 mm, 3 mm gap, speed 5, darkness 8,
-   and no-backfeed defaults.
-5. Submits the included ZPL barcode test label through CUPS.
+4. Applies direct-thermal, 102 × 36 mm rendering, calibrated media tracking,
+   speed 5, darkness 8, and no-backfeed defaults.
+5. Leaves physical test printing disabled until the loaded roll is calibrated.
 
 Build an amd64 Ubuntu package from macOS, Linux, or another Docker host:
 
@@ -77,7 +78,7 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.1.3_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.1.4_amd64.deb
 ```
 
 Copy it to an Ubuntu 24.04 or newer computer (or Ubuntu 22.04 with Node.js 18+
@@ -85,14 +86,14 @@ already installed), connect and power on the printer, then install it with
 `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.3_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.4_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.3_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.4_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -105,14 +106,17 @@ sudo ocom-t4201-setup
 Useful installed setup commands:
 
 ```sh
-# Configure and print the ZPL test label
-sudo ocom-t4201-setup
-
-# Configure without printing
+# Configure without consuming a label (the default)
 sudo ocom-t4201-setup --no-test
+
+# Print the ZPL test label after calibrating the loaded roll
+sudo ocom-t4201-setup --test
 
 # Configure 80 x 30 mm labels without printing the fixed-size sample
 sudo ocom-t4201-setup --label-size 80x30mm --no-test
+
+# Preserve the media geometry detected by calibration
+sudo ocom-t4201-setup --media-tracking Calibrated --no-test
 
 # Opt into tear positioning if the label must stop at the tear bar
 sudo ocom-t4201-setup --post-action TearOff --no-test
@@ -175,6 +179,7 @@ and physically print the included ZPL test label:
 sudo make setup METHOD=Direct
 ```
 
+Calibrate the loaded roll before using the printing form of this command.
 The printed 102 × 36 mm label contains a Code 128 `JOHNDOE` barcode with
 `JOHN DOE` underneath. To install and configure without consuming a label:
 
@@ -191,8 +196,9 @@ sudo make setup URI='usb://THE_EXACT_URI_FROM_LPINFO'
 ```
 
 The setup defaults are a queue named `OCOM_Ubuntu_Driver`, direct thermal
-printing, 102 × 36 mm gap labels, a 3 mm gap, speed 5, darkness 8, and
-coordinate-preserving, exact-size PDF rendering.
+printing, calibrated media tracking, a 102 × 36 mm PDF canvas, speed 5,
+darkness 8, and coordinate-preserving rendering. The 3 mm gap value is used
+only when fixed gap or black-mark tracking is explicitly selected.
 Settings can be overridden, for example:
 
 ```sh
@@ -240,50 +246,53 @@ lp -d OCOM_Ubuntu_Driver \
 ```
 
 CUPS also accepts custom dimensions in inches (`in`), centimetres (`cm`), or
-PostScript points when no unit is supplied after `Custom.`. The label height is
-the printable label itself; configure the space between labels separately with
-`OCOM_GAP_MM` in `/etc/default/ocom-t4201-driver`, or `GAP_MM` when using
-`make`. The 25 mm roll core does not change the print geometry.
+PostScript points when no unit is supplied after `Custom.`. The selected CUPS
+size remains authoritative for the PDF and bitmap canvas. ZPL `^PW`/`^LL` and
+EPL `q`/`Q` remain logical layout declarations and cannot resize that canvas.
+The 25 mm roll core does not change the print geometry.
 
-The configured CUPS media size is authoritative for PDF, ZPL, and EPL jobs.
-ZPL `^PW`/`^LL` and EPL `q`/`Q` remain logical layout
-declarations; they cannot change the physical PDF page or printer feed length.
+### Calibrated media tracking
 
-### If one job advances across two labels
+The default `PaperType=Calibrated` mode does not send TSPL `SIZE`, `GAP`, or
+`BLINE` commands. It leaves physical feeding and sensor selection at the values
+measured by the printer's calibration. Calibrate after loading a different roll
+and wait for the ready light before submitting a job.
 
-The `PageSize` height is the adhesive label face only. Do not include the gap
-or backing pitch in that height: TSPL receives the face as `SIZE` and the
-inter-label space separately as `GAP`. For the default 102 × 36 mm label with
-a 3 mm gap, use:
+The package upgrade migrates existing USB queues whose device URI identifies a
+T4201. For a custom or network queue that retains the previous `LabelGaps`
+choice, switch it explicitly using its exact name from `lpstat -e`:
+
+```sh
+sudo lpadmin -p OCOM_Ubuntu_Driver \
+  -o PaperType=Calibrated
+lpoptions -p OCOM_Ubuntu_Driver | tr ' ' '\n' |
+  grep -E '^(PageSize|PaperType|PostAction|copies)='
+```
+
+To replace an existing queue with this driver's current PPD and calibrated
+default without printing:
+
+```sh
+sudo ocom-t4201-setup \
+  --queue OCOM_Ubuntu_Driver \
+  --media-tracking Calibrated \
+  --no-test
+```
+
+Only opt into fixed tracking when the adhesive-face height and the physical gap
+or black mark have been measured. For an explicit 102 × 36 mm label face with
+a 3 mm transmissive gap:
 
 ```sh
 sudo lpadmin -p OCOM_Ubuntu_Driver \
   -o PageSize=OCOM102x36 \
-  -o GapsHeight=3 \
-  -o PostAction=None \
-  -o copies=1
+  -o PaperType=LabelGaps \
+  -o GapsHeight=3
 ```
 
-`PostAction=None` keeps the next label origin at the print head; `TearOff`
-deliberately advances the gap to the tear bar and can visibly backtrack before
-the next job.
-
-If the queue settings are correct but the printer still seeks the following
-gap, calibrate the sensor once after loading the roll. Calibration intentionally
-feeds two or three labels:
-
-```sh
-printf 'SIZE 102 mm,36 mm\r\nGAP 3 mm,0 mm\r\nGAPDETECT 288,24\r\n' |
-  lp -d OCOM_Ubuntu_Driver -o raw
-```
-
-Then submit one test and confirm that CUPS requested one copy:
-
-```sh
-lpoptions -p OCOM_Ubuntu_Driver | tr ' ' '\n' |
-  grep -E '^(PageSize|GapsHeight|PostAction|copies)='
-lpstat -W all -o OCOM_Ubuntu_Driver
-```
+`LabelMark` selects black-mark tracking and `Continue` selects continuous
+media. `PostAction=None` keeps the next label origin at the print head;
+`TearOff` deliberately advances it to the tear bar.
 
 Find the printer URI:
 
@@ -298,6 +307,7 @@ sudo lpadmin -p OCOM_Ubuntu_Driver -E \
   -v 'usb://YOUR_LINUX_USB_URI' \
   -P /usr/share/ppd/OCOM_T4201_Linux.ppd
 sudo lpoptions -p OCOM_Ubuntu_Driver -o PageSize=OCOM102x36
+sudo lpoptions -p OCOM_Ubuntu_Driver -o PaperType=Calibrated
 sudo cupsenable OCOM_Ubuntu_Driver
 sudo cupsaccept OCOM_Ubuntu_Driver
 ```
@@ -320,10 +330,10 @@ make test-printer
 ```
 
 This physically prints one label. The command verifies that the queue and
-installed filter exist, runs the filter using the configured media, gap, speed,
-and darkness, and waits up to 30 seconds for the raw job to leave the queue. On
-the 102 × 36 mm label, check that the barcode is complete and `JOHN DOE`
-appears underneath.
+installed filter exist, runs the filter using the configured media tracking,
+speed, and darkness, and waits up to 30 seconds for the raw job to leave the
+queue. On the 102 × 36 mm label, check that the barcode is complete and
+`JOHN DOE` appears underneath.
 
 Use the same overrides as setup when testing a non-default configuration:
 
@@ -367,8 +377,11 @@ make test-tspl
 
 Each test target physically prints one label and waits for the job to leave the
 CUPS queue. The TSPL test target converts the sample to CRLF command endings
-and applies `METHOD`, `GAP_MM`, `SPEED`, and `DARKNESS` overrides before
-printing. For example:
+and applies `METHOD`, `PAPER_TYPE`, `GAP_MM`, `SPEED`, and `DARKNESS`
+overrides before printing. In the default calibrated mode it removes the
+sample's `SIZE` and `GAP` commands. Fixed tracking is accepted by this raw
+fixture only at `PAGE_SIZE=OCOM102x36`; use the PDF, ZPL, or EPL tests for
+other sizes. For example:
 
 ```sh
 make test-tspl METHOD=Transfer SPEED=4 DARKNESS=10
@@ -458,6 +471,11 @@ data, so CUPS performs normal document rendering and halftoning. Each page is
 streamed to a TSPL `BITMAP` command one scan line at a time; it does not retain
 the entire page in memory. It also safely accepts 8-bit K/W, RGB, and common
 CMY/CMYK raster input for diagnostic use.
+
+In the default calibrated tracking mode, the filter does not emit `SIZE`,
+`GAP`, or `BLINE`; the printer's calibrated transport settings remain active.
+Explicit `LabelGaps`, `LabelMark`, and `Continue` choices emit the corresponding
+TSPL media commands.
 
 The standard CUPS invocation is:
 

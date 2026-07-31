@@ -8,10 +8,11 @@ OCOM_URI=
 OCOM_METHOD=Direct
 # Named size or custom CUPS size, for example Custom.80x30mm.
 OCOM_PAGE_SIZE=OCOM102x36
-OCOM_PAPER_TYPE=LabelGaps
+# Calibrated preserves the media geometry detected by the printer.
+OCOM_PAPER_TYPE=Calibrated
 OCOM_GAP_MM=3
 OCOM_SPEED=5
 OCOM_DARKNESS=8
 # None keeps the next label at the print-head origin without tear-mode backfeed.
 OCOM_POST_ACTION=None
-OCOM_PRINT_TEST=yes
+OCOM_PRINT_TEST=no

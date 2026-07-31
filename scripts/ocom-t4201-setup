@@ -14,12 +14,12 @@ fi
 : "${OCOM_URI:=}"
 : "${OCOM_METHOD:=Direct}"
 : "${OCOM_PAGE_SIZE:=OCOM102x36}"
-: "${OCOM_PAPER_TYPE:=LabelGaps}"
+: "${OCOM_PAPER_TYPE:=Calibrated}"
 : "${OCOM_GAP_MM:=3}"
 : "${OCOM_SPEED:=5}"
 : "${OCOM_DARKNESS:=8}"
 : "${OCOM_POST_ACTION:=None}"
-: "${OCOM_PRINT_TEST:=yes}"
+: "${OCOM_PRINT_TEST:=no}"
 
 ppd_path=${OCOM_PPD_PATH:-/usr/share/ppd/ocom/OCOM_T4201_Linux.ppd}
 support_dir=${OCOM_SUPPORT_DIR:-/usr/lib/ocom-t4201}
@@ -36,6 +36,8 @@ Options:
   --queue NAME       Set the CUPS queue name
   --label-size SIZE  Set custom media, for example 80x30mm
   --page-size NAME   Set a named or Custom.WIDTHxHEIGHT CUPS size
+  --media-tracking MODE
+                      Use Calibrated, LabelGaps, LabelMark, or Continue
   --direct           Configure direct-thermal printing (default)
   --transfer         Configure thermal-transfer printing
   --post-action MODE Use None, TearOff, PeelOff, or Cut (default: None)
@@ -87,6 +89,11 @@ while [ "$#" -gt 0 ]; do
       OCOM_PAGE_SIZE=$2
       shift 2
       ;;
+    --media-tracking)
+      [ "$#" -ge 2 ] || fail "--media-tracking requires a value"
+      OCOM_PAPER_TYPE=$2
+      shift 2
+      ;;
     --direct)
       OCOM_METHOD=Direct
       shift
@@ -128,6 +135,11 @@ done
 case "$OCOM_PRINT_TEST" in
   yes|no) ;;
   *) fail "OCOM_PRINT_TEST must be yes or no in $config_file" ;;
+esac
+
+case "$OCOM_PAPER_TYPE" in
+  Calibrated|LabelGaps|LabelMark|Continue) ;;
+  *) fail "OCOM_PAPER_TYPE must be Calibrated, LabelGaps, LabelMark, or Continue in $config_file" ;;
 esac
 
 case "$OCOM_POST_ACTION" in

@@ -128,6 +128,19 @@ jobs:
                   grep -a -q "^SET TEAR OFF" "$output"
                   ! grep -a -q "^SET TEAR ON" "$output"
                 done
+
+                calibrated_output="/tmp/${language}-calibrated-output.tspl"
+                cupsfilter -e \
+                  -p /usr/share/ppd/ocom/OCOM_T4201_Linux.ppd \
+                  -i "application/vnd.ocom-${language}" \
+                  -m printer/foo \
+                  -o PageSize=OCOM102x36 \
+                  -o PaperType=Calibrated \
+                  -o PostAction=None \
+                  "$sample" > "$calibrated_output"
+                grep -a -q "^BITMAP 0,0,102,288,0," "$calibrated_output"
+                ! grep -a -E -q "^(SIZE|GAP|BLINE) " "$calibrated_output"
+                test "$(grep -a -c "^PRINT 1,1" "$calibrated_output")" -eq 1
               done
             '
 

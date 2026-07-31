@@ -316,7 +316,7 @@ class Settings:
     speed: int = 5
     darkness: int = 8
     ribbon: bool = False
-    media_type: str = "LabelGaps"
+    media_type: str = "Calibrated"
     font_mode: str = "NoOversize"
     copies: int = 1
 
@@ -336,6 +336,13 @@ class Settings:
                 f"unsupported ZPL font mode {font_mode!r}; "
                 "use NoOversize or Closest"
             )
+        requested_media_type = options.get("papertype", "Calibrated")
+        media_type = {
+            "calibrated": "Calibrated",
+            "labelgaps": "LabelGaps",
+            "labelmark": "LabelMark",
+            "continue": "Continue",
+        }.get(requested_media_type.lower(), "Calibrated")
         return cls(
             width_mm=width_mm,
             height_mm=height_mm,
@@ -345,7 +352,7 @@ class Settings:
             speed=_bounded_int(options.get("printspeed"), 5, 2, 6),
             darkness=_bounded_int(options.get("darkness"), 8, 0, 15),
             ribbon=options.get("mediamethod", "Direct").lower() != "direct",
-            media_type=options.get("papertype", "LabelGaps"),
+            media_type=media_type,
             font_mode=(
                 "Closest"
                 if font_mode.lower() == "closest"
@@ -991,18 +998,24 @@ class Label:
     def render(self) -> bytes:
         self.flush_field()
         settings = self.settings
-        output: list[bytes] = [
-            (
-                f"SIZE {_format_mm(settings.width_mm)} mm,"
-                f"{_format_mm(settings.height_mm)} mm\r\n"
-            ).encode(),
-        ]
-        if settings.media_type.lower() == "labelmark":
-            output.append(f"BLINE {settings.gap_mm}.0 mm,0.0 mm\r\n".encode())
-        elif settings.media_type.lower() == "continue":
-            output.append(b"GAP 0.0 mm,0.0 mm\r\n")
-        else:
-            output.append(f"GAP {settings.gap_mm}.0 mm,0.0 mm\r\n".encode())
+        output: list[bytes] = []
+        if settings.media_type.lower() != "calibrated":
+            output.append(
+                (
+                    f"SIZE {_format_mm(settings.width_mm)} mm,"
+                    f"{_format_mm(settings.height_mm)} mm\r\n"
+                ).encode()
+            )
+            if settings.media_type.lower() == "labelmark":
+                output.append(
+                    f"BLINE {settings.gap_mm}.0 mm,0.0 mm\r\n".encode()
+                )
+            elif settings.media_type.lower() == "continue":
+                output.append(b"GAP 0.0 mm,0.0 mm\r\n")
+            else:
+                output.append(
+                    f"GAP {settings.gap_mm}.0 mm,0.0 mm\r\n".encode()
+                )
         output.extend(
             [
                 f"SPEED {settings.speed}\r\n".encode(),

@@ -23,7 +23,7 @@ OCOM_CONFIG_FILE=/dev/null \
 OCOM_SUPPORT_DIR="$project_root/scripts" \
 OCOM_SAMPLE_DIR="$project_root/tests" \
 OCOM_PPD_PATH="$project_root/OCOM_T4201_Linux.ppd" \
-"$project_root/scripts/ocom-t4201-setup" --automatic
+"$project_root/scripts/ocom-t4201-setup" --automatic --test
 
 grep -Fq \
   'lpadmin <-p> <OCOM_Ubuntu_Driver> <-E> <-v> <usb://LabelPrinter/OCBP-T4201?serial=TEST123>' \
@@ -35,6 +35,7 @@ fi
 grep -Fq '<document-format=application/vnd.ocom-zpl>' "$mock_log"
 grep -Fq 'OCOM_T4201_test_label.zpl>' "$mock_log"
 grep -Fq '<-o> <PageSize=OCOM102x36>' "$mock_log"
+grep -Fq '<-o> <PaperType=Calibrated>' "$mock_log"
 grep -Fq '<-o> <PostAction=None>' "$mock_log"
 grep -Fq '<-o> <copies=1>' "$mock_log"
 
@@ -45,10 +46,10 @@ OCOM_CONFIG_FILE=/dev/null \
 OCOM_SUPPORT_DIR="$project_root/scripts" \
 OCOM_SAMPLE_DIR="$project_root/tests" \
 OCOM_PPD_PATH="$project_root/OCOM_T4201_Linux.ppd" \
-"$project_root/scripts/ocom-t4201-setup" --automatic --no-test
+"$project_root/scripts/ocom-t4201-setup" --automatic
 
 if grep -q '^lp ' "$mock_log"; then
-  printf 'ERROR: --no-test submitted a physical print job\n' >&2
+  printf 'ERROR: default setup submitted a physical print job\n' >&2
   exit 1
 fi
 
@@ -60,9 +61,11 @@ OCOM_SUPPORT_DIR="$project_root/scripts" \
 OCOM_SAMPLE_DIR="$project_root/tests" \
 OCOM_PPD_PATH="$project_root/OCOM_T4201_Linux.ppd" \
 "$project_root/scripts/ocom-t4201-setup" \
-  --automatic --no-test --label-size 80x30mm
+  --automatic --no-test --label-size 80x30mm \
+  --media-tracking LabelGaps
 
 grep -Fq '<-o> <PageSize=Custom.80x30mm>' "$mock_log"
+grep -Fq '<-o> <PaperType=LabelGaps>' "$mock_log"
 grep -Fq '<-o> <PostAction=None>' "$mock_log"
 
 if PATH="$mock_bin:/usr/bin:/bin" \

@@ -18,7 +18,7 @@ case "$command_name" in
       'direct usb://HP/OfficeJet?serial=OTHER' \
       'direct usb://LabelPrinter/OCBP-T4201?serial=TEST123'
     ;;
-  lpadmin|cupsenable|cupsaccept|lpoptions|lp|systemctl|service)
+  lpadmin|cupsenable|cupsaccept|lpoptions|lp|systemctl|service|ocom-t4201-setup)
     {
       printf '%s' "$command_name"
       for argument in "$@"; do
@@ -30,7 +30,7 @@ case "$command_name" in
     case "$command_name" in
       lpoptions)
         printf '%s\n' \
-          'PageSize=OCOM102x36 MediaMethod=Direct PaperType=LabelGaps'
+          'PageSize=OCOM102x36 MediaMethod=Direct PaperType=Calibrated'
         ;;
       lp)
         printf 'request id is OCOM_Ubuntu_Driver-1 (1 file(s))\n'
@@ -39,6 +39,11 @@ case "$command_name" in
     ;;
   lpstat)
     case "${1:-}" in
+      -v)
+        if [ -n "${MOCK_LPSTAT_DEVICES:-}" ]; then
+          printf '%s\n' "$MOCK_LPSTAT_DEVICES"
+        fi
+        ;;
       -p)
         printf 'printer OCOM_Ubuntu_Driver is idle. enabled since now\n'
         ;;
