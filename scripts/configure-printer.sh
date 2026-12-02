@@ -14,6 +14,8 @@ post_action=${POST_ACTION:-None}
 horizontal=${HORIZONTAL:-0mm}
 vertical=${VERTICAL:-1mm}
 ppd_path=${PPD_PATH:-}
+automatic=${AUTOMATIC:-no}
+check_printer=${OCOM_CHECK_PRINTER:-/usr/lib/ocom-t4201/check-printer}
 
 fail()
 {
@@ -24,13 +26,15 @@ fail()
 [ "$(id -u)" -eq 0 ] ||
   fail "configuration requires root; run: sudo ocom-t4201-setup"
 
-for command_name in lpadmin lpinfo cupsenable cupsaccept lpoptions; do
+for command_name in lpadmin lpinfo lpstat cupsenable cupsaccept lpoptions; do
   command -v "$command_name" >/dev/null 2>&1 ||
     fail "required command not found: $command_name"
 done
 
 [ -n "$ppd_path" ] && [ -r "$ppd_path" ] ||
   fail "PPD file is not readable: $ppd_path"
+[ -x "$check_printer" ] ||
+  fail "queue check is not installed: $check_printer"
 
 case "$method" in
   Direct|Transfer) ;;
@@ -101,7 +105,23 @@ case "$lowercase_page_size" in
 esac
 
 if [ -z "$uri" ]; then
-  detected_uris=$(lpinfo -v | awk '$1 == "direct" && $2 ~ /^usb:\/\// { print $2 }')
+  uri=$(LC_ALL=C lpstat -v "$queue" 2>/dev/null | awk '
+    $1 == "device" && $2 == "for" && $4 ~ /^usb:\/\// {
+      split(tolower($4), device, "[?]")
+      if (device[1] ~ /t4201/)
+        print $4
+    }
+  ')
+fi
+
+if [ -z "$uri" ]; then
+  detected_uris=$(lpinfo -v | awk -v automatic="$automatic" '
+    $1 == "direct" && $2 ~ /^usb:\/\// {
+      split(tolower($2), device, "[?]")
+      if (automatic != "yes" || device[1] ~ /t4201/)
+        print $2
+    }
+  ')
 
   # USB printer URIs are percent-encoded and therefore contain no shell spaces.
   # Splitting here lets us safely distinguish zero, one, and multiple printers.
@@ -148,8 +168,7 @@ esac
 printf 'Configuring queue %s\n' "$queue"
 printf 'Using printer URI %s\n' "$uri"
 
-lpadmin -p "$queue" -E -v "$uri" -P "$ppd_path"
-lpadmin -p "$queue" \
+lpadmin -p "$queue" -E -v "$uri" -P "$ppd_path" \
   -o "PageSize=$page_size" \
   -o "MediaMethod=$method" \
   -o "PaperType=$paper_type" \
@@ -163,6 +182,7 @@ lpadmin -p "$queue" \
 
 cupsenable "$queue"
 cupsaccept "$queue"
+"$check_printer" "$queue"
 
 printf '\nInstalled queue defaults:\n'
 lpoptions -p "$queue"

@@ -24,7 +24,7 @@ VERTICAL ?= 1mm
 SETUP_TEST ?= zpl
 INPUT ?= tests/OCOM_T4201_test_label.zpl
 OUTPUT ?= /tmp/OCOM_T4201_translated.tspl
-VERSION ?= 1.1.5
+VERSION ?= 1.1.6
 DEB_PLATFORM ?= linux/amd64
 DEB_IMAGE ?= node:20-bullseye
 
@@ -38,15 +38,21 @@ SAMPLE_PDF := $(abspath tests/OCOM_T4201_test_label.pdf)
 SAMPLE_TSPL := $(abspath tests/OCOM_T4201_test_commands.tspl)
 SAMPLE_ZPL := $(abspath tests/OCOM_T4201_test_label.zpl)
 PDF_RENDERER_DIR := $(abspath pdf-renderer)
-PDF_RENDERER_INSTALL_DIR ?= /usr/lib/ocom-t4201/pdf-renderer
+OCOM_SUPPORT_DIR ?= /usr/lib/ocom-t4201
+PDF_RENDERER_INSTALL_DIR ?= $(OCOM_SUPPORT_DIR)/pdf-renderer
+QUEUE_CHECK := $(abspath build/check-printer)
 SAMPLE_EPL := $(abspath tests/OCOM_T4201_test_label.epl)
 
 .NOTPARALLEL:
 .PHONY: all check clean configure deb deb-docker help install package-version pdf-renderer-deps sample-pdf restart-cups setup test-epl test-pdf test-printer test-tspl test-zpl translate-zpl
 
-all: raster_to_tspl
+all: raster_to_tspl build/check-printer
 
 raster_to_tspl: raster_to_tspl.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< -o $@ $(LDFLAGS) $(LDLIBS)
+
+build/check-printer: check_printer.c
+	mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< -o $@ $(LDFLAGS) $(LDLIBS)
 
 tests/generate_test_raster: tests/generate_test_raster.c
@@ -57,13 +63,13 @@ pdf-renderer/node_modules/.package-lock.json: pdf-renderer/package.json pdf-rend
 
 pdf-renderer-deps: pdf-renderer/node_modules/.package-lock.json
 
-check: raster_to_tspl tests/generate_test_raster pdf-renderer-deps
+check: all tests/generate_test_raster pdf-renderer-deps
 	./raster_to_tspl </dev/null 2>/dev/null; test $$? -eq 1
 	./tests/generate_test_raster | ./raster_to_tspl >/dev/null
 	./tests/test_raster_filter.sh
 	$(PYTHON) -m unittest tests/test_zpl_translator.py
 	$(NODE) --test tests/test_pdf_renderer.js
-	sh -n scripts/*.sh scripts/ocom-t4201-setup packaging/debian/postinst packaging/debian/postrm
+	for script in scripts/*.sh scripts/ocom-t4201-setup packaging/debian/postinst packaging/debian/postrm tests/test_cups_package.sh; do sh -n "$$script" || exit; done
 	./tests/test_auto_setup.sh
 	./tests/test_postinst.sh
 	cupstestppd -q -I filters OCOM_T4201_Linux.ppd
@@ -78,8 +84,9 @@ deb-docker:
 package-version:
 	@printf '%s\n' "$(VERSION)"
 
-install: raster_to_tspl zpl_to_tspl.py pdf-renderer-deps OCOM_T4201_Linux.ppd mime/ocom-zpl.types mime/ocom-zpl.convs
-	install -d -o root -g root -m 0755 "$(FILTER_DIR)" "$(PPD_DIR)" "$(MIME_DIR)" "$(PDF_RENDERER_INSTALL_DIR)"
+install: all zpl_to_tspl.py pdf-renderer-deps OCOM_T4201_Linux.ppd mime/ocom-zpl.types mime/ocom-zpl.convs
+	install -d -o root -g root -m 0755 "$(FILTER_DIR)" "$(PPD_DIR)" "$(MIME_DIR)" "$(OCOM_SUPPORT_DIR)" "$(PDF_RENDERER_INSTALL_DIR)"
+	install -o root -g root -m 0755 "$(QUEUE_CHECK)" "$(OCOM_SUPPORT_DIR)/check-printer"
 	install -o root -g root -m 0755 raster_to_tspl "$(FILTER_DIR)/raster_to_tspl"
 	install -o root -g root -m 0755 zpl_to_tspl.py "$(FILTER_DIR)/zpl_to_tspl"
 	install -o root -g root -m 0755 filters/ocom_zpl_to_pdf "$(FILTER_DIR)/ocom_zpl_to_pdf"
@@ -107,12 +114,12 @@ restart-cups:
 		exit 1; \
 	fi
 
-configure:
+configure: build/check-printer
 	QUEUE="$(QUEUE)" URI="$(URI)" METHOD="$(METHOD)" \
 	PAGE_SIZE="$(PAGE_SIZE)" PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" \
 	SPEED="$(SPEED)" DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
 	HORIZONTAL="$(HORIZONTAL)" VERTICAL="$(VERTICAL)" \
-	PPD_PATH="$(PPD_PATH)" \
+	PPD_PATH="$(PPD_PATH)" OCOM_CHECK_PRINTER="$(QUEUE_CHECK)" \
 	./scripts/configure-printer.sh
 
 setup: all check install restart-cups configure
@@ -154,20 +161,20 @@ test-tspl:
 	SAMPLE_FILE="$(SAMPLE_TSPL)" \
 	./scripts/print-sample.sh tspl
 
-test-zpl:
+test-zpl: build/check-printer
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
 	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
 	HORIZONTAL="$(HORIZONTAL)" VERTICAL="$(VERTICAL)" \
-	SAMPLE_FILE="$(SAMPLE_ZPL)" \
+	SAMPLE_FILE="$(SAMPLE_ZPL)" OCOM_CHECK_PRINTER="$(QUEUE_CHECK)" \
 	./scripts/print-sample.sh zpl
 
-test-epl:
+test-epl: build/check-printer
 	QUEUE="$(QUEUE)" METHOD="$(METHOD)" PAGE_SIZE="$(PAGE_SIZE)" \
 	PAPER_TYPE="$(PAPER_TYPE)" GAP_MM="$(GAP_MM)" SPEED="$(SPEED)" \
 	DARKNESS="$(DARKNESS)" POST_ACTION="$(POST_ACTION)" \
 	HORIZONTAL="$(HORIZONTAL)" VERTICAL="$(VERTICAL)" \
-	SAMPLE_FILE="$(SAMPLE_EPL)" \
+	SAMPLE_FILE="$(SAMPLE_EPL)" OCOM_CHECK_PRINTER="$(QUEUE_CHECK)" \
 	./scripts/print-sample.sh epl
 
 translate-zpl:
@@ -194,4 +201,4 @@ help:
 	@echo "Overrides: QUEUE, URI, METHOD, PAGE_SIZE, PAPER_TYPE, GAP_MM, SPEED, DARKNESS, POST_ACTION, HORIZONTAL, VERTICAL, SETUP_TEST"
 
 clean:
-	rm -f raster_to_tspl tests/generate_test_raster
+	rm -f raster_to_tspl build/check-printer tests/generate_test_raster

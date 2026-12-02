@@ -14,6 +14,7 @@ darkness=${DARKNESS:-8}
 post_action=${POST_ACTION:-None}
 horizontal=${HORIZONTAL:-0mm}
 vertical=${VERTICAL:-1mm}
+check_printer=${OCOM_CHECK_PRINTER:-/usr/lib/ocom-t4201/check-printer}
 
 fail()
 {
@@ -68,6 +69,13 @@ done
 
 [ -n "$sample_file" ] && [ -r "$sample_file" ] ||
   fail "sample file is not readable: $sample_file"
+
+case "$sample_type" in
+  zpl|epl)
+    [ -x "$check_printer" ] || fail "queue check is missing; install the OCOM driver"
+    "$check_printer" "$queue" >/dev/null
+    ;;
+esac
 
 lpstat -p "$queue" >/dev/null 2>&1 ||
   fail "CUPS queue '$queue' does not exist; run: sudo make setup"

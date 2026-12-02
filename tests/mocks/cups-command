@@ -8,17 +8,16 @@ log_file=${MOCK_CUPS_LOG:?MOCK_CUPS_LOG is required}
 case "$command_name" in
   id)
     if [ "${1:-}" = "-u" ]; then
-      printf '0\n'
+      printf '%s\n' "${MOCK_UID:-0}"
     else
       printf 'uid=0(root) gid=0(root)\n'
     fi
     ;;
   lpinfo)
-    printf '%s\n' \
-      'direct usb://HP/OfficeJet?serial=OTHER' \
-      'direct usb://LabelPrinter/OCBP-T4201?serial=TEST123'
+    printf '%s\n' "${MOCK_LPINFO_DEVICES:-direct usb://HP/OfficeJet?serial=OTHER
+direct usb://LabelPrinter/OCBP-T4201?serial=TEST123}"
     ;;
-  lpadmin|cupsenable|cupsaccept|lpoptions|lp|systemctl|service|ocom-t4201-setup)
+  lpadmin|cupsenable|cupsaccept|lpoptions|lp|systemctl|service|ocom-t4201-setup|check-printer)
     {
       printf '%s' "$command_name"
       for argument in "$@"; do
@@ -34,6 +33,14 @@ case "$command_name" in
         ;;
       lp)
         printf 'request id is OCOM_Ubuntu_Driver-1 (1 file(s))\n'
+        ;;
+      ocom-t4201-setup)
+        if [ "${1:-}" = "--check" ]; then
+          exit "${MOCK_SETUP_CHECK_STATUS:-1}"
+        fi
+        ;;
+      check-printer)
+        exit "${MOCK_QUEUE_CHECK_STATUS:-0}"
         ;;
     esac
     ;;

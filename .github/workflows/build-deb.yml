@@ -77,9 +77,11 @@ jobs:
 
           file "$package_root/usr/lib/cups/filter/raster_to_tspl" |
             grep -q 'ELF 64-bit'
+          file "$package_root/usr/lib/ocom-t4201/check-printer" |
+            grep -q 'ELF 64-bit'
 
           package_basename="$(basename "$package")"
-          docker run --rm \
+          docker run --rm --init \
             --platform linux/amd64 \
             -e "PACKAGE_BASENAME=$package_basename" \
             -v "$PWD:/src:ro" \
@@ -88,7 +90,12 @@ jobs:
               export DEBIAN_FRONTEND=noninteractive
               cp "/src/dist/$PACKAGE_BASENAME" /tmp/ocom-driver.deb
               apt-get update
-              apt-get install -y --no-install-recommends /tmp/ocom-driver.deb
+              apt-get install -y --no-install-recommends cups
+              printf "%s\n" "#!/bin/sh" \
+                "case \"\$1\" in cups|cups.service) exit 0 ;; esac" "exit 101" \
+                > /usr/sbin/policy-rc.d
+              chmod 0755 /usr/sbin/policy-rc.d
+              sh /src/tests/test_cups_package.sh /tmp/ocom-driver.deb
 
               node_major="$(node --version | sed -E "s/^v([0-9]+).*/\1/")"
               test "$node_major" -ge 18

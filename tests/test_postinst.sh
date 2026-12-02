@@ -28,6 +28,20 @@ grep -Fq \
 : > "$mock_log"
 PATH="$mock_bin:/usr/bin:/bin" \
 MOCK_CUPS_LOG="$mock_log" \
+MOCK_LPSTAT_DEVICES='device for OCBP-T4201: usb://LabelPrinter/OCBP-T4201?serial=TEST123' \
+MOCK_SETUP_CHECK_STATUS=0 \
+OCOM_SETUP_COMMAND="$mock_bin/ocom-t4201-setup" \
+"$project_root/packaging/debian/postinst" configure 1.1.5
+
+grep -Fq 'ocom-t4201-setup <--check> <--queue> <OCBP-T4201>' "$mock_log"
+if grep -q '^ocom-t4201-setup <--automatic>' "$mock_log"; then
+  printf 'ERROR: package upgrade reconfigured an already compatible queue\n' >&2
+  exit 1
+fi
+
+: > "$mock_log"
+PATH="$mock_bin:/usr/bin:/bin" \
+MOCK_CUPS_LOG="$mock_log" \
 OCOM_SETUP_COMMAND="$mock_bin/ocom-t4201-setup" \
 "$project_root/packaging/debian/postinst" configure
 

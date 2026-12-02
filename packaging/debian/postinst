@@ -26,8 +26,8 @@ configure_printer_queues()
     awk '
       $1 == "device" && $2 == "for" && $4 ~ /^usb:\/\// {
         sub(/:$/, "", $3)
-        lowercase_uri = tolower($4)
-        if (lowercase_uri ~ /t4201/) {
+        split(tolower($4), device, "[?]")
+        if (device[1] ~ /t4201/) {
           print $3 " " $4
         }
       }
@@ -44,6 +44,10 @@ configure_printer_queues()
   setup_failed=0
   while read -r queue uri; do
     [ -n "$queue" ] || continue
+    if "$setup_command" --check --queue "$queue" >/dev/null 2>&1; then
+      printf 'CUPS queue %s already supports OCOM EPL and ZPL.\n' "$queue"
+      continue
+    fi
     if ! "$setup_command" \
       --automatic \
       --queue "$queue" \
@@ -71,7 +75,7 @@ case "${1:-}" in
       printf '%s\n' \
         "WARNING: The OCOM driver was installed, but automatic USB setup did not complete." \
         "Connect and power on the printer, then run:" \
-        "  sudo ocom-t4201-setup" >&2
+        "  sudo ocom-t4201-setup --queue NAME --no-test" >&2
     fi
     ;;
 esac
