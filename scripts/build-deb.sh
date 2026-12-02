@@ -3,7 +3,7 @@
 set -eu
 
 package_name=ocom-ocbp-t4201-driver
-version=${VERSION:-1.1.5}
+version=${VERSION:-1.1.6}
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 build_dir=${BUILD_DIR:-"$project_root/build/deb"}
 dist_dir=${DIST_DIR:-"$project_root/dist"}
@@ -17,7 +17,7 @@ fail()
 [ "$(uname -s)" = Linux ] ||
   fail "Debian packages must contain a Linux binary; run 'make deb-docker' from macOS"
 
-for command_name in dpkg dpkg-deb install sed du md5sum node npm; do
+for command_name in dpkg dpkg-deb install sed du md5sum node; do
   command -v "$command_name" >/dev/null 2>&1 ||
     fail "required package-build command not found: $command_name"
 done
@@ -32,8 +32,11 @@ case "$architecture" in
 esac
 
 raster_filter="$project_root/raster_to_tspl"
+queue_check="$project_root/build/check-printer"
 [ -x "$raster_filter" ] ||
   fail "Linux raster filter is missing; run make before packaging"
+[ -x "$queue_check" ] ||
+  fail "Linux queue check is missing; run make before packaging"
 
 package_root="$build_dir/root"
 if [ -e "$package_root" ]; then
@@ -86,6 +89,9 @@ cp -R \
 install -m 0755 \
   "$project_root/scripts/configure-printer.sh" \
   "$package_root/usr/lib/ocom-t4201/configure-printer.sh"
+install -m 0755 \
+  "$queue_check" \
+  "$package_root/usr/lib/ocom-t4201/check-printer"
 install -m 0755 \
   "$project_root/scripts/print-sample.sh" \
   "$package_root/usr/lib/ocom-t4201/print-sample.sh"

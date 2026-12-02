@@ -28,9 +28,11 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 1. Builds and tests the driver on an Ubuntu 22.04 amd64 runner so the compiled
    filter retains an older Linux runtime baseline.
 2. Creates the installable Debian package.
-3. Verifies its package metadata and Linux ELF filter.
+3. Verifies its package metadata and Linux ELF binaries.
 4. Installs it in a clean Ubuntu 24.04 container and verifies the complete ZPL
-   and EPL → PDF → raster → TSPL filter chains.
+   and EPL → PDF → raster → TSPL filter chains. A live CUPS test also checks
+   wrong-driver repair, missing EPL rules, queue settings across reinstall,
+   and held ZPL/EPL job submission.
 5. Uploads the `.deb` and `SHA256SUMS` as a GitHub Actions artifact retained
    for 30 days.
 6. For pushes to `main`, creates a uniquely tagged GitHub prerelease containing
@@ -38,7 +40,7 @@ Every push to GitHub runs `.github/workflows/build-deb.yml`. The workflow:
 
 Open the repository's **Releases** page to download packages produced from
 `main`. Each push creates a prerelease tag such as `build-42` and a unique
-package version such as `1.1.5+git42.a1b2c3d`.
+package version such as `1.1.6+git42.a1b2c3d`.
 
 Pushing a version tag beginning with `v`, such as `v1.2.0`, creates a normal
 GitHub Release named `OCOM OCBP-T4201 driver 1.2.0` containing package version
@@ -64,11 +66,13 @@ installation it:
 1. Installs the CUPS raster filter, driver-owned ZPL/EPL PDF renderer, PPD,
    runtime modules, and MIME rules.
 2. Starts or restarts CUPS.
-3. Detects the connected USB label printer and creates
-   `OCOM_Ubuntu_Driver`.
+3. Repairs existing queues attached to a T4201 USB URI, or detects a connected
+   T4201 and creates `OCOM_Ubuntu_Driver`.
 4. Applies direct-thermal, 102 × 36 mm rendering, calibrated media tracking,
-   a 1 mm top inset, speed 5, darkness 8, and no-backfeed defaults.
-5. Leaves physical test printing disabled until the loaded roll is calibrated.
+   a 1 mm top inset, speed 5, darkness 8, and no-backfeed defaults during setup.
+   Upgrades retain the settings of queues that already pass the CUPS check.
+5. Checks the OCOM driver and the EPL and ZPL formats on the running CUPS
+   server. Automatic setup skips physical test printing.
 
 Build an amd64 Ubuntu package from macOS, Linux, or another Docker host:
 
@@ -79,7 +83,7 @@ make deb-docker
 The package is written to:
 
 ```text
-dist/ocom-ocbp-t4201-driver_1.1.5_amd64.deb
+dist/ocom-ocbp-t4201-driver_1.1.6_amd64.deb
 ```
 
 Copy it to an Ubuntu 24.04 or newer computer (or Ubuntu 22.04 with Node.js 18+
@@ -87,14 +91,14 @@ already installed), connect and power on the printer, then install it with
 `apt` so dependencies are resolved automatically:
 
 ```sh
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.5_amd64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.6_amd64.deb
 ```
 
 If the Ubuntu computer uses ARM64:
 
 ```sh
 make deb-docker DEB_PLATFORM=linux/arm64
-sudo apt install ./ocom-ocbp-t4201-driver_1.1.5_arm64.deb
+sudo apt install ./ocom-ocbp-t4201-driver_1.1.6_arm64.deb
 ```
 
 The package remains successfully installed when no printer is connected.
@@ -104,9 +108,15 @@ Connect it later and finish configuration with:
 sudo ocom-t4201-setup
 ```
 
+If a queue already exists for the printer, use its name to repair it. For
+example, run `sudo ocom-t4201-setup --queue OCBP-T4201 --no-test`.
+
 Useful installed setup commands:
 
 ```sh
+# Verify the selected queue without sudo or a print job
+ocom-t4201-setup --check --queue OCBP-T4201
+
 # Configure without consuming a label (the default)
 sudo ocom-t4201-setup --no-test
 
@@ -421,7 +431,14 @@ command, but it is not used by the normal CUPS print path:
 make translate-zpl INPUT=/path/to/label.zpl OUTPUT=/tmp/label.tspl
 ```
 
-After `sudo make setup`, either language may be submitted through CUPS:
+Before sending EPL or ZPL, applications using the Debian package can run
+`ocom-t4201-setup --check --queue NAME` with the same queue and CUPS server
+as their `lp` command. Check its exit status and display its error when it
+fails. The check queries the running scheduler and verifies the OCOM driver
+and both command formats without submitting a job. Install or repair the
+driver on the host that runs that scheduler.
+
+After setup, either language may be submitted through CUPS:
 
 ```sh
 lp -d OCOM_Ubuntu_Driver \

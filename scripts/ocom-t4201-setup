@@ -26,14 +26,18 @@ fi
 ppd_path=${OCOM_PPD_PATH:-/usr/share/ppd/ocom/OCOM_T4201_Linux.ppd}
 support_dir=${OCOM_SUPPORT_DIR:-/usr/lib/ocom-t4201}
 sample_dir=${OCOM_SAMPLE_DIR:-/usr/share/ocom-t4201}
+check_printer=${OCOM_CHECK_PRINTER:-"$support_dir/check-printer"}
 automatic=no
+check_only=no
 
 usage()
 {
   cat <<'EOF'
 Usage: sudo ocom-t4201-setup [options]
+       ocom-t4201-setup --check [--queue NAME]
 
 Options:
+  --check            Check the live CUPS queue without printing or changing it
   --uri URI          Use an explicit usb:// printer URI
   --queue NAME       Set the CUPS queue name
   --label-size SIZE  Set custom media, for example 80x30mm
@@ -73,6 +77,10 @@ custom_page_size()
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --check)
+      check_only=yes
+      shift
+      ;;
     --uri)
       [ "$#" -ge 2 ] || fail "--uri requires a value"
       OCOM_URI=$2
@@ -143,6 +151,13 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+[ -x "$check_printer" ] ||
+  fail "queue check is missing; reinstall the Debian package"
+
+if [ "$check_only" = yes ]; then
+  exec "$check_printer" "$OCOM_QUEUE"
+fi
+
 [ "$(id -u)" -eq 0 ] ||
   fail "run this command as root: sudo ocom-t4201-setup"
 
@@ -175,7 +190,7 @@ fi
 
 printf 'OCOM OCBP-T4201 automatic setup\n'
 
-if ! QUEUE="$OCOM_QUEUE" \
+QUEUE="$OCOM_QUEUE" \
   URI="$OCOM_URI" \
   METHOD="$OCOM_METHOD" \
   PAGE_SIZE="$OCOM_PAGE_SIZE" \
@@ -186,16 +201,10 @@ if ! QUEUE="$OCOM_QUEUE" \
   POST_ACTION="$OCOM_POST_ACTION" \
   HORIZONTAL="$OCOM_HORIZONTAL" \
   VERTICAL="$OCOM_VERTICAL" \
+  AUTOMATIC="$automatic" \
+  OCOM_CHECK_PRINTER="$check_printer" \
   PPD_PATH="$ppd_path" \
-  "$support_dir/configure-printer.sh"; then
-  if [ "$automatic" = yes ]; then
-    printf '%s\n' \
-      "Automatic setup could not find an unambiguous USB printer." \
-      "The driver is installed. Connect the printer and run:" \
-      "  sudo ocom-t4201-setup" >&2
-  fi
-  exit 1
-fi
+  "$support_dir/configure-printer.sh"
 
 if [ "$OCOM_PRINT_TEST" = yes ]; then
   [ -x "$support_dir/print-sample.sh" ] ||
@@ -214,6 +223,7 @@ if [ "$OCOM_PRINT_TEST" = yes ]; then
   POST_ACTION="$OCOM_POST_ACTION" \
   HORIZONTAL="$OCOM_HORIZONTAL" \
   VERTICAL="$OCOM_VERTICAL" \
+  OCOM_CHECK_PRINTER="$check_printer" \
   SAMPLE_FILE="$sample_dir/OCOM_T4201_test_label.zpl" \
   "$support_dir/print-sample.sh" zpl
 else
